@@ -3,11 +3,12 @@
 //   * Monthly reminders (every plan): each regular customer's medicines due this week, in ONE WhatsApp message.
 //   * Munshi found these regulars (every plan): customers who bought the same medicine 3+ months running,
 //     made regular in one click so their reminders start by themselves.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { errorText } from '../util.ts';
 import { dateOf, PageHead, Table, useLoad, type PageProps } from './ui.tsx';
 import { messages, sendWa, useWaSettings, WaIcon } from './whatsapp.tsx';
-import { waPhone } from '../wa.ts';
+import { MUNSHI_WHATSAPP, waPhone } from '../wa.ts';
+import type { MirrorStatus, ServerBackend } from '../backend/server.ts';
 
 interface Msg { role: 'owner' | 'munshi'; text: string }
 interface Refill { id: string; customer_id: string; name: string; phone: string | null; medicine: string; next_due: string; days_left: number; reminded_at: string | null }
@@ -21,7 +22,10 @@ export function Munshi(props: PageProps) {
     <>
       <PageHead title="Munshi" sub="Your assistant: answers about your business, and reminds your regular customers every month" />
       <div className="munshi-grid">
-        <AskMunshi {...props} />
+        <div className="stack">
+          <AskMunshi {...props} />
+          <MunshiOnWhatsApp {...props} />
+        </div>
         <div className="stack">
           <MonthlyReminders {...props} />
           <FoundRegulars {...props} />
@@ -132,6 +136,27 @@ function FoundRegulars(props: PageProps) {
         { label: '', value: (s) => (done[`${s.customer_id}:${s.product_id}`] ? <span className="pill good">Regular</span>
           : <button type="button" className="btn small-btn" onClick={() => void add(s)}>Make regular</button>) },
       ]} />
+    </div>
+  );
+}
+
+/** Munshi on the owner's own WhatsApp: link once with the live view code, then just ask. */
+function MunshiOnWhatsApp(props: PageProps) {
+  const db = props.db as unknown as Partial<ServerBackend>;
+  const [st, setSt] = useState<MirrorStatus | null>(null);
+  useEffect(() => { if (db.mirrorStatus) void db.mirrorStatus().then(setSt).catch(() => {}); }, []);
+  const code = st?.view_code ?? null;
+  return (
+    <div className="panel">
+      <div className="panel-title">Munshi on your WhatsApp <span className="pill">Nuskha AI</span></div>
+      <ol className="small munshi-steps">
+        <li>Settings → <b>Owner's laptop</b> → Turn on (this sends your numbers to Munshi every minute the shop has internet).</li>
+        <li>From your own WhatsApp, send <b>LINK {code ?? 'NSK-…'}</b> to {MUNSHI_WHATSAPP ? <b>+{MUNSHI_WHATSAPP}</b> : "Nuskha's Munshi number"}.</li>
+        <li>Then ask anything, any time: "aaj kitna profit hua?" Send <b>STOP</b> to disconnect.</li>
+      </ol>
+      {MUNSHI_WHATSAPP && code && (
+        <a className="btn small-btn wa-btn" target="_blank" rel="noreferrer" href={`https://wa.me/${MUNSHI_WHATSAPP}?text=${encodeURIComponent(`LINK ${code}`)}`}><WaIcon /> Connect my WhatsApp</a>
+      )}
     </div>
   );
 }

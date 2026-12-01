@@ -848,7 +848,8 @@ export const SIGNATURES: Record<string, string[]> = {
   ],
   "ai_take": [
     "p_key",
-    "p_limit"
+    "p_limit",
+    "p_units"
   ],
   "ai_plan": [],
   "office_regular_suggestions": [
@@ -857,5 +858,15 @@ export const SIGNATURES: Record<string, string[]> = {
   "rx_learn": [
     "p"
   ],
-  "office_rx_hints": []
+  "office_rx_hints": [],
+  "wa_link": [
+    "p_phone",
+    "p_view_code"
+  ],
+  "wa_unlink": [
+    "p_phone"
+  ],
+  "wa_mirror": [
+    "p_phone"
+  ]
 };

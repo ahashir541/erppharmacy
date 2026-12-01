@@ -45,6 +45,9 @@ export class Mirror {
   private pinFails = { n: 0, until: 0 };
   private argsAll: Record<string, unknown[]> = {};
 
+  /** The PC's HQ-signed licence, sent with the copy so Munshi on WhatsApp can check the plan. */
+  licenceToken: () => Promise<string | null> = async () => null;
+
   constructor(private readonly db: PGlite, private readonly file: string, private readonly version: string, private readonly log: (s: string) => void) {
     try { this.state = JSON.parse(fs.readFileSync(file, 'utf8')) as State; } catch { this.state = null; }
   }
@@ -202,7 +205,8 @@ export class Mirror {
       catch (e) { this.log(`Owner view: ${fn} skipped (${(e as Error).message})`); }
     }
     // args: what each copied screen was asked, so the laptop knows when the copy answers a page as it is.
-    const meta = { pharmacy: owner.pharmacy, branch: owner.branch, branch_id: br, today: t, version: this.version, args: (this.argsAll = { ...this.argsAll, ...argsOf }), can_change: true };
+    const meta = { pharmacy: owner.pharmacy, branch: owner.branch, branch_id: br, today: t, version: this.version, args: (this.argsAll = { ...this.argsAll, ...argsOf }), can_change: true,
+                   licence: await this.licenceToken().catch(() => null) };
     return { meta, parts };
   }
 

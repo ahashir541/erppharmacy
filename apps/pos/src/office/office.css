@@ -362,3 +362,4 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .munshi-starters { display: flex; flex-wrap: wrap; gap: 6px; }
 .munshi-ask { display: flex; gap: 8px; }
 .munshi-ask input { flex: 1; min-width: 0; }
+.munshi-steps { margin: 4px 0 8px 18px; padding: 0; display: grid; gap: 4px; }

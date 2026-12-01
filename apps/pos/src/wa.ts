@@ -5,6 +5,9 @@ import type { ReceiptData } from '@medflow/core';
 import { rsShort } from './util.ts';
 
 export type WaLang = 'ur' | 'roman' | 'en';
+
+/** Nuskha's own WhatsApp number where owners chat with Munshi (digits with country code). Empty = not set up yet. */
+export const MUNSHI_WHATSAPP = '';
 export type WaMode = 'link' | 'web' | 'app';
 
 /** 0300-1234567, +92 300 1234567, 3001234567 → 923001234567. Null if it is not a mobile number. */

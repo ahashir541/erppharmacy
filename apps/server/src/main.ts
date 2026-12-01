@@ -91,6 +91,7 @@ async function main() {
   if (licence.enabled) updater.start();
   const doBackup = () => backupNow(db, cfg.backups, cfg.copyTo, 30, log, bkey);
   const mirror = new Mirror(db, path.join(home, 'mirror.json'), VERSION, log);
+  mirror.licenceToken = () => licence.token();
   mirror.start();
   scheduleBackups(doBackup, cfg.backups, cfg.backupHour, log);
   licence.onErase = async (pharmacy) => {

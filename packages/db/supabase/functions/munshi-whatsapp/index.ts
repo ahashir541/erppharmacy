@@ -11,7 +11,7 @@
 //          WA_TOKEN (permanent access token), WA_PHONE_ID (the business number's phone-number id),
 //          plus the AI secrets of _shared/ai.ts. Deploy with --no-verify-jwt (Meta sends no JWT).
 import { adminClient } from '../_shared/http.ts';
-import { AI, aiAllowed, Busy, chat, licenceClaims, MUNSHI_SYSTEM, munshiDataFromParts } from '../_shared/ai.ts';
+import { AI, aiAllowed, Busy, licenceClaims, munshiChat, MUNSHI_SYSTEM, munshiDataFromParts } from '../_shared/ai.ts';
 
 const GRAPH = `https://graph.facebook.com/${Deno.env.get('WA_GRAPH_VERSION') ?? 'v21.0'}`;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -83,8 +83,8 @@ export async function handle(from: string, text: string): Promise<string> {
   if (!take?.ok) return `Is mahine ki Nuskha AI ki had (${take?.limit}) poori ho gayi. Agle mahine phir chalega, ya Nuskha se extra pack lein.`;
   const data = JSON.stringify({ pharmacy: mirror.meta?.pharmacy, branch: mirror.meta?.branch, ...munshiDataFromParts(mirror.parts, mirror.meta?.today) }).slice(0, 60_000);
   try {
-    const answer = await chat(AI.text, [{ role: 'system', content: `${MUNSHI_SYSTEM}\nThis is a WhatsApp chat: keep it short, plain text, no tables.\nDATA: ${data}` },
-                                        { role: 'user', content: t.slice(0, 1000) }], false, 600);
+    const answer = await munshiChat([{ role: 'system', content: `${MUNSHI_SYSTEM}\nThis is a WhatsApp chat: keep it short, plain text, no tables.\nDATA: ${data}` },
+                                        { role: 'user', content: t.slice(0, 1000) }], 600);
     return answer.trim() + ago(mirror.pushed_at);
   } catch (e) {
     return e instanceof Busy ? 'Munshi abhi masroof hai, ek minute baad poochhein.' : 'Munshi abhi jawab nahi de saka. Dobara koshish karein.';

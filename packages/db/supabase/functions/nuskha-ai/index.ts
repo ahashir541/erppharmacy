@@ -9,7 +9,7 @@
 // The AI provider is a detail of this file only (secrets AI_API_KEY, AI_BASE_URL, model names);
 // the app and the pharmacy only ever see "Nuskha AI".
 import { serve, adminClient, callerClient, json } from '../_shared/http.ts';
-import { AI, aiAllowed, Busy, chat, licenceClaims, MUNSHI_SYSTEM, parseJson as parse } from '../_shared/ai.ts';
+import { AI, aiAllowed, Busy, chat, licenceClaims, munshiChat, MUNSHI_SYSTEM, parseJson as parse } from '../_shared/ai.ts';
 
 // ---- Who is calling, and may they? ----------------------------------------------------------
 async function allowed(req: Request, body: { licence?: string }): Promise<{ key: string; limit: number | null } | Response> {
@@ -94,7 +94,7 @@ serve(async (req) => {
     const data = JSON.stringify(body.data ?? {}).slice(0, 60_000);
     const history = (Array.isArray(body.history) ? body.history : []).slice(-6)
       .map((h: { role: string; text: string }) => ({ role: h.role === 'munshi' ? 'assistant' : 'user', content: String(h.text).slice(0, 1500) }));
-    const out = await chat(AI.text, [{ role: 'system', content: `${MUNSHI_SYSTEM}\nDATA: ${data}` }, ...history, { role: 'user', content: q }], false, 700);
+    const out = await munshiChat([{ role: 'system', content: `${MUNSHI_SYSTEM}\nDATA: ${data}` }, ...history, { role: 'user', content: q }], 700);
     return json({ result: { answer: out.trim() }, used: take.used, limit: take.limit });
   } catch (e) {
     return json({ error: e instanceof Busy ? e.message : 'Nuskha AI could not answer now. Try again.' }, e instanceof Busy ? 503 : 502);

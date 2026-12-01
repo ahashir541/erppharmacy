@@ -6,23 +6,42 @@ export const AI = {
   base: (Deno.env.get('AI_BASE_URL') ?? 'https://api.groq.com/openai/v1').replace(/\/+$/, ''),
   key: Deno.env.get('AI_API_KEY') ?? '',
   vision: Deno.env.get('AI_VISION_MODEL') ?? 'meta-llama/llama-4-scout-17b-16e-instruct',
-  text: Deno.env.get('AI_TEXT_MODEL') ?? 'llama-3.3-70b-versatile',
-  stt: Deno.env.get('AI_STT_MODEL') ?? 'whisper-large-v3',
+  // Text (Munshi, voice bills): OpenAI's open-weight gpt-oss-120b (free tier on the same provider).
+  text: Deno.env.get('AI_TEXT_MODEL') ?? 'openai/gpt-oss-120b',
+  // Used only if the main text model is down.
+  backup: Deno.env.get('AI_BACKUP_MODEL') ?? 'llama-3.3-70b-versatile',
+  stt: Deno.env.get('AI_STT_MODEL') ?? 'whisper-large-v3', // OpenAI Whisper
 };
 
 export class Busy extends Error { constructor() { super('Nuskha AI is busy right now. Try again in a minute.'); } }
 
 export async function chat(model: string, messages: unknown[], jsonOut: boolean, maxTokens = 1200): Promise<string> {
+  if (model === AI.text && AI.backup && AI.backup !== AI.text) {
+    try {
+      const out = await call(model, messages, jsonOut, maxTokens);
+      if (out.trim()) return out;
+    } catch (e) { if (e instanceof Busy) throw e; console.error('text model failed, using backup', String(e)); }
+    return call(AI.backup, messages, jsonOut, maxTokens);
+  }
+  return call(model, messages, jsonOut, maxTokens);
+}
+
+async function call(model: string, messages: unknown[], jsonOut: boolean, maxTokens: number): Promise<string> {
   const res = await fetch(`${AI.base}/chat/completions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${AI.key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages, temperature: 0.1, max_tokens: maxTokens, ...(jsonOut ? { response_format: { type: 'json_object' } } : {}) }),
+    body: JSON.stringify({ model, messages, temperature: 0.1, max_tokens: maxTokens, ...(jsonOut ? { response_format: { type: 'json_object' } } : {}),
+      // gpt-oss thinks before answering: keep the thinking short and out of the reply.
+      ...(model.includes('gpt-oss') ? { reasoning_effort: 'low', include_reasoning: false, max_tokens: maxTokens + 1500 } : {}) }),
   });
   if (res.status === 429) throw new Busy();
   if (!res.ok) throw new Error(`AI answered ${res.status}`);
   const out = await res.json();
   return String(out.choices?.[0]?.message?.content ?? '');
 }
+
+/** Munshi's answer (text model, backup if it is down). */
+export const munshiChat = (messages: unknown[], maxTokens: number) => chat(AI.text, messages, false, maxTokens);
 
 export const parseJson = (s: string) => { try { return JSON.parse(s.replace(/^```(json)?|```$/g, '').trim()); } catch { return null; } };
 

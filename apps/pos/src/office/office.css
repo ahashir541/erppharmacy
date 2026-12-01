@@ -350,3 +350,15 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .theme-pick.system .theme-swatch i:first-child { background: linear-gradient(180deg, #1a1446, #110d2e); }
 .theme-pick.system .theme-swatch i { background: linear-gradient(135deg, #ffffff 50%, #13162c 50%); border: 1px solid #8888; }
 @media (max-width: 700px) { .theme-picks { grid-template-columns: 1fr; } }
+
+/* Munshi */
+.munshi-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .munshi-grid { grid-template-columns: 1fr; } }
+.munshi-chat { display: grid; gap: 10px; }
+.munshi-msgs { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; min-height: 240px; overflow: auto; padding: 4px; }
+.munshi-msg { max-width: 86%; padding: 9px 12px; border-radius: 12px; white-space: pre-wrap; line-height: 1.45; }
+.munshi-msg.munshi { background: var(--surface-2, #eef0f5); align-self: flex-start; }
+.munshi-msg.owner { background: var(--color-brand, #1b1f4b); color: #fff; align-self: flex-end; }
+.munshi-starters { display: flex; flex-wrap: wrap; gap: 6px; }
+.munshi-ask { display: flex; gap: 8px; }
+.munshi-ask input { flex: 1; min-width: 0; }

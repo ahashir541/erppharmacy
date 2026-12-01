@@ -17,6 +17,7 @@ import { ApiError, asPrincipal, callFunction, openDatabase } from './db.ts';
 import { claimPort, clientAddress, isLocal, lanAddresses, readJson, send, serveStatic } from './http.ts';
 import { Licence } from './licence.ts';
 import { Mirror } from './mirror.ts';
+import { aiCall, rxLearn } from './ai.ts';
 import { startupGuard, startupOk, Updater } from './updater.ts';
 import { counterFor, linkCounter, ownerClaims, pharmacy, setupPharmacy } from './setup.ts';
 
@@ -151,6 +152,15 @@ async function main() {
       if (route === 'mirror/enable') return send(res, 200, await mirror.enable(body.new_code === true));
       if (route === 'mirror/disable') return send(res, 200, await mirror.disable());
       return send(res, 200, mirror.status());
+    }
+    if (route === 'ai') {
+      // Nuskha AI (premium): any signed-in counter for the prescription reader and voice billing; Munshi is the owner's.
+      const owner = body.task === 'munshi' ? await ownerClaims(db, counter, sessionId) : null;
+      return send(res, 200, await aiCall(db, await licence.token(), owner, body));
+    }
+    if (route === 'ai/learn') {
+      await rxLearn(db, device, body.lines ?? []);
+      return send(res, 200, { ok: true });
     }
     if (route === 'licence/check') return send(res, 200, await licence.checkIn());
     if (route === 'update/install') {

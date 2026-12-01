@@ -1,7 +1,7 @@
 // Nuskha Local: the app talks to the pharmacy's own server on the main PC (same address it was
 // opened from). This PC proves it is a linked counter with its token; back-office calls also carry
 // the owner's counter session, which the server checks before acting as the owner.
-import {
+import { type AiAnswer,
   PosError, type Batch, type CustomerHit, type HeldBill, type PosBackend, type PosContext, type Product, type Receipt, type SaleResult,
 } from './types.ts';
 
@@ -119,6 +119,8 @@ export class ServerBackend implements PosBackend {
   }
   backups(now = false) { return post<BackupList>('backups', {}, this.headers(), now ? 'POST' : 'GET'); }
   setBackupCopy(folder: string) { return post<BackupList>('backups/copy-to', { folder }, this.headers()); }
+  ai<T = unknown>(task: string, payload: Record<string, unknown>) { return post<AiAnswer<T>>('ai', { task, ...payload }, this.headers()); }
+  async rxLearn(lines: Array<{ read: string; product_id: string }>) { await post('ai/learn', { lines }, this.headers()); }
   mirrorStatus() { return post<MirrorStatus>('mirror/status', {}, this.headers()); }
   mirrorEnable(newCode = false) { return post<MirrorStatus>('mirror/enable', { new_code: newCode }, this.headers()); }
   mirrorDisable() { return post<MirrorStatus>('mirror/disable', {}, this.headers()); }

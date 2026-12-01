@@ -1,12 +1,13 @@
 import type { PaymentMethod, ReceiptData } from '@medflow/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppProps, Session } from '../App.tsx';
-import { PosError, type CustomerHit, type HeldBill, type Product } from '../backend/types.ts';
+import { PosError, type AiLine, type CustomerHit, type HeldBill, type Product } from '../backend/types.ts';
 import { APPROVAL_KEY, emptyCart, priceCart, salePayload, settle, unitOf, type CartLine, type CartState } from '../cart.ts';
 import { errorText, isDemo, rs, rsShort, shortDate, toPaisa, uuid } from '../util.ts';
 import { ApprovalDialog, HeldDialog, PrescriptionDialog, ReceiptDialog, receiptData, type PrescriptionInfo } from './Dialogs.tsx';
 import { ReturnDialog } from './ReturnDialog.tsx';
 import { CloseShift } from './Shift.tsx';
+import { AiButtons, AiReview, type AiPick } from './AiTools.tsx';
 
 const METHODS: Array<{ id: PaymentMethod; key: 'sale.cash' | 'sale.card' | 'sale.jazzcash' | 'sale.easypaisa' | 'pos.bank_transfer' }> = [
   { id: 'cash', key: 'sale.cash' }, { id: 'bank_transfer', key: 'pos.bank_transfer' }, { id: 'easypaisa', key: 'sale.easypaisa' },
@@ -20,6 +21,7 @@ type Dialog =
   | { kind: 'receipt'; data: ReceiptData }
   | { kind: 'close_shift' }
   | { kind: 'return' }
+  | { kind: 'ai'; ai: 'voice' | 'rx'; lines: AiLine[]; note: string }
   | null;
 
 /** The cart as stored in a held bill (enough to rebuild it; stock and prices are read again on resume). */
@@ -106,6 +108,22 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
       return { ...c, lines: [...c.lines, line] };
     });
   }, [backend, t]);
+
+  // Nuskha AI: many lines at once (voice or prescription), after the counter person checked them.
+  const addMany = async (picks: AiPick[]) => {
+    for (const pk of picks) {
+      if (pk.product.stock_base <= 0) { say(`${pk.product.name}: ${t('pos.out_of_stock')}`); continue; }
+      const batches = await backend.batches(pk.product.product_id);
+      const unitId = pk.unitId ?? pk.product.units.find((u) => u.unit === 'strip')?.product_unit_id
+        ?? [...pk.product.units].sort((a, b) => a.factor - b.factor)[0]!.product_unit_id;
+      setCart((c) => {
+        const at = c.lines.findIndex((l) => l.product.product_id === pk.product.product_id && l.unitId === unitId);
+        if (at >= 0) return { ...c, lines: c.lines.map((l, i) => (i === at ? { ...l, qty: l.qty + pk.qty, batches } : l)) };
+        return { ...c, lines: [...c.lines, { key: uuid(), product: pk.product, unitId, qty: pk.qty, batches, priceOverride: null, discountPct: 0 }] };
+      });
+    }
+    focusSearch();
+  };
 
   const updateLine = (i: number, patch: Partial<CartLine>) => setCart((c) => ({ ...c, lines: c.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
   const removeLine = (i: number) => {
@@ -306,6 +324,7 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
               }}
               aria-label={t('pos.search_placeholder')}
             />
+            <AiButtons backend={backend} say={(m) => say(m)} onLines={(ai, lines, note) => setDialog({ kind: 'ai', ai, lines, note })} />
             {query.trim() && (results.length > 0 || searched === query.trim()) && (
               <ul className="results" role="listbox">
                 {results.length === 0 && <li className="no-results">{t('pos.no_results', { q: query })}</li>}
@@ -480,6 +499,8 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
         <PrescriptionDialog {...props} needsPharmacist={needsPharmacist} onCancel={() => { setDialog(null); focusSearch(); }}
           onDone={(rx) => { setPrescription(rx); setDialog(null); void complete(approvals, rx); }} />
       )}
+      {dialog?.kind === 'ai' && <AiReview backend={backend} kind={dialog.ai} lines={dialog.lines} note={dialog.note}
+        onAdd={(picks) => { setDialog(null); void addMany(picks); }} onClose={() => { setDialog(null); focusSearch(); }} />}
       {dialog?.kind === 'held' && <HeldDialog {...props} bills={dialog.bills} onResume={(b) => void resume(b)} onClose={() => { setDialog(null); focusSearch(); }} />}
       {dialog?.kind === 'receipt' && <ReceiptDialog {...props} receipt={dialog.data} phone={cart.customer?.phone ?? null} onClose={() => { setDialog(null); resetSale(); }} />}
       {dialog?.kind === 'close_shift' && (

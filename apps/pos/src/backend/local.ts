@@ -88,6 +88,9 @@ export class LocalBackend implements PosBackend {
   }
 
   /** Back office: rows of a query, as the owner (Row Level Security applies). */
+  // The in-browser demo has no Nuskha AI.
+  ai(): Promise<never> { return Promise.reject(new PosError('Nuskha AI is not part of the demo')); }
+  rxLearn(): Promise<void> { return Promise.resolve(); }
   ownerRows<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
     return this.asOwner(async (tx) => (await tx.query<T>(sql, params.map(toParam))).rows);
   }

@@ -131,7 +131,15 @@ export interface OfficeBackend {
   ownerTable<T = Record<string, unknown>>(fn: string, ...args: unknown[]): Promise<T[]>;
   /** A back-office list: public.office_<name>(...) (the same call works on the cloud). */
   office<T = unknown>(name: string, ...args: unknown[]): Promise<T>;
+  /** Nuskha AI (premium): 'rx' (photo), 'voice' (clip) or 'munshi' (question). */
+  ai<T = unknown>(task: 'ping' | 'rx' | 'voice' | 'munshi', payload: Record<string, unknown>): Promise<AiAnswer<T>>;
+  /** The pharmacist's corrections to the prescription reader: read text → product. */
+  rxLearn(lines: Array<{ read: string; product_id: string }>): Promise<void>;
 }
+
+export interface AiAnswer<T> { result: T; used?: number; limit?: number | null }
+export interface AiLine { read?: string; name: string; strength?: string; form?: string; dose?: string; days?: number | null; qty?: number | null;
+  unit?: string; confidence?: number }
 
 export interface PosBackend extends OfficeBackend {
   context(): Promise<PosContext>;

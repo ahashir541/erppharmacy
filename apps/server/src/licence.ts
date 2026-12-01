@@ -56,6 +56,9 @@ export class Licence {
   get key() { return this.publicKey; }
   licenceKey() { return this.meta('licence_key'); }
 
+  /** The HQ-signed licence this PC holds (Nuskha AI shows it to the cloud). */
+  async token() { return this.meta('licence_token'); }
+
   private async meta(key: string): Promise<string | null> {
     return (await this.db.query<{ value: string }>('select value from medflow_local.meta where key = $1', [key])).rows[0]?.value ?? null;
   }

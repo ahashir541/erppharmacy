@@ -4,7 +4,7 @@
 //  - the owner: email, password and the 6-digit 2FA code, from any phone or browser.
 // Every call is a Nuskha database function; Row Level Security decides what each one sees.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { PosError, type Batch, type CustomerHit, type HeldBill, type PosBackend, type PosContext, type Product, type Receipt, type SaleResult } from './types.ts';
+import { PosError, type AiAnswer, type Batch, type CustomerHit, type HeldBill, type PosBackend, type PosContext, type Product, type Receipt, type SaleResult } from './types.ts';
 import { SIGNATURES } from './signatures.ts';
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -124,6 +124,43 @@ export class CloudBackend implements PosBackend {
   ownerCall<T = unknown>(fn: string, ...args: unknown[]) { return this.rpc<T>(clients().owner, fn, args); }
   ownerTable<T = Record<string, unknown>>(fn: string, ...args: unknown[]) { return this.rpc<T[]>(clients().owner, fn, args); }
   office<T = unknown>(name: string, ...args: unknown[]) { return this.rpc<T>(clients().owner, `office_${name}`, args); }
+
+  /** Nuskha AI: the cloud function checks the plan with the signed-in user's token. */
+  async ai<T = unknown>(task: string, payload: Record<string, unknown>): Promise<AiAnswer<T>> {
+    const { owner: o, device: d } = clients();
+    const token = (await o.auth.getSession()).data.session?.access_token ?? (await d.auth.getSession()).data.session?.access_token;
+    if (!token) throw new PosError('Sign in first');
+    const extra: Record<string, unknown> = {};
+    if (task === 'rx' || task === 'voice') extra.hints = await this.rpc<unknown[]>(token === (await o.auth.getSession()).data.session?.access_token ? o : d, 'office_rx_hints', []).catch(() => []);
+    if (task === 'munshi') extra.data = await this.munshiData();
+    const res = await fetch(`${URL}/functions/v1/nuskha-ai`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: KEY! },
+      body: JSON.stringify({ task, ...payload, ...extra }),
+    }).catch(() => { throw new PosError('Nuskha AI needs internet'); });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new PosError(body.error ?? `Nuskha AI could not answer (${res.status})`, body.code ?? '');
+    return body as AiAnswer<T>;
+  }
+  private async munshiData() {
+    const ctx = await ownerContext().catch(() => null);
+    if (!ctx) return {};
+    const t = ctx.today; const br = ctx.branch.id;
+    const from = new Date(Date.parse(`${t}T00:00:00Z`) - 30 * 86_400_000).toISOString().slice(0, 10);
+    const out: Record<string, unknown> = { today: t };
+    const take = async (k: string, p: Promise<unknown>, n = 80) => { try { const v = await p; out[k] = Array.isArray(v) ? v.slice(0, n) : v; } catch { /* not visible */ } };
+    await Promise.all([
+      take('dashboard', this.ownerCall('owner_dashboard')), take('sales_trend', this.office('sales_trend', t)), take('expiry', this.office('expiry', br)),
+      take('reorder_list', this.office('reorder_list', br)), take('udhaar_reminders', this.office('udhaar_reminders', t)),
+      take('refills_due', this.office('refills_due', t, 7)), take('regular_suggestions', this.office('regular_suggestions', t)),
+      take('suppliers', this.office('suppliers')), take('invoices', this.office('invoices', from, t, 'all', ''), 150),
+    ]);
+    return out;
+  }
+  async rxLearn(lines: Array<{ read: string; product_id: string }>) {
+    const { owner: o, device: d } = clients();
+    const c = (await o.auth.getSession()).data.session ? o : d;
+    await this.rpc(c, 'rx_learn', [lines]);
+  }
 }
 
 /** The back office's context when the owner works from a phone or a browser (no counter PC). */

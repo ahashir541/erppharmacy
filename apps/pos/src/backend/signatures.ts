@@ -845,5 +845,17 @@ export const SIGNATURES: Record<string, string[]> = {
   ],
   "office_grn_detail": [
     "p_grn"
-  ]
+  ],
+  "ai_take": [
+    "p_key",
+    "p_limit"
+  ],
+  "ai_plan": [],
+  "office_regular_suggestions": [
+    "p_today"
+  ],
+  "rx_learn": [
+    "p"
+  ],
+  "office_rx_hints": []
 };

@@ -54,7 +54,7 @@ function header() {
           </div></div>
         <div class="dd"><button type="button" aria-expanded="false">Services</button>
           <div class="dd-menu">
-            <a href="/guide.html"><b>Install guide</b><span>Install, set up, backups, step by step</span></a>
+            <a href="/install.html"><b>Install guide</b><span>Windows and Mac, step by step</span></a>
             <a href="/download.html"><b>Download</b><span>NuskhaSetup.exe for Windows</span></a>
             <a href="/#request-demo" data-demo><b>Data import</b><span>Bring your medicine list from Excel</span></a>
             <a href="/#request-demo" data-demo><b>Staff training</b><span>Get your team selling on day one</span></a>
@@ -106,7 +106,7 @@ function footer() {
           <li><a href="/features.html">All features</a></li><li><a href="/features.html#stock">Inventory &amp; Purchases</a></li>
           <li><a href="/features.html#pos">Billing &amp; POS</a></li><li><a href="/features.html#udhaar">Udhaar Ledger</a></li><li><a href="/features.html#reports">Reports</a></li><li><a href="/#two-ways">Nuskha Local &amp; Cloud</a></li></ul></div>
         <div><h4>Services</h4><ul>
-          <li><a href="/download.html">Download</a></li><li><a href="/guide.html">Install guide</a></li><li><a href="#request-demo" data-demo>Data import</a></li>
+          <li><a href="/download.html">Download</a></li><li><a href="/install.html">Install guide</a></li><li><a href="#request-demo" data-demo>Data import</a></li>
           <li><a href="#request-demo" data-demo>Staff training</a></li><li><a href="/login.html">Login to your pharmacy</a></li></ul></div>
         <div><h4>Company</h4><ul>
           <li><a href="/about.html">About</a></li><li><a href="/about.html#team">Our Team</a></li><li><a href="/release-notes.html">Release Notes</a></li><li><a href="/blog/">Blog</a></li></ul>

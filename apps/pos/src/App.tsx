@@ -1,4 +1,5 @@
 import type { Lang } from '@medflow/core';
+import { hideSplash } from './splash.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cloudEnabled, CloudBackend, openCloudCounter, ownerContext, ownerReady } from './backend/cloud.ts';
 import type { PosBackend, PosContext, Staff } from './backend/types.ts';
@@ -119,6 +120,10 @@ export function App() {
     return () => { window.clearTimeout(timer); window.removeEventListener('keydown', bump); window.removeEventListener('pointerdown', bump); };
   }, [session, signOut]);
 
+  // The opening animation (index.html) stays until the first real screen is ready.
+  const booting = !local && !fatal && !ownerOnly && (!backend || !ctx);
+  useEffect(() => { if (!booting) hideSplash(); }, [booting]);
+
   if (local) {
     const done = () => window.location.reload();
     if (home && local.need === 'setup') return <OwnerView onLeave={() => setHome(false)} />;
@@ -151,16 +156,8 @@ export function App() {
     );
   }
   if (!backend || !ctx) {
-    return (
-      <div className="boot">
-        <div className="boot-card">
-          <div className="brand-mark">N</div>
-          <div className="boot-title">Nuskha</div>
-          <div className="spinner" />
-          <div className="muted">{progress || tr('pos.loading', lang)}</div>
-        </div>
-      </div>
-    );
+    // Still starting: the opening animation covers the screen. Progress text is kept for screen readers only.
+    return <div className="boot" aria-live="polite"><span className="sr-only">{progress || tr('pos.loading', lang)}</span></div>;
   }
 
   const props: AppProps = { backend, ctx, lang, t, reload };

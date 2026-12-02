@@ -114,10 +114,10 @@ class MainWindow : Form
         waiting.TextAlign = ContentAlignment.MiddleCenter;
         waiting.Font = new Font("Segoe UI", 15f);
         waiting.ForeColor = Navy;
-        waiting.BackColor = Page;
-        waiting.Text = "Opening " + Program.Title + "…";
+        waiting.BackColor = Color.White;
+        waiting.Text = ""; // the opening animation in the page takes over; no words while it starts
         web.Dock = DockStyle.Fill;
-        web.DefaultBackgroundColor = Page;
+        web.DefaultBackgroundColor = Color.White;
         Controls.Add(web);
         Controls.Add(waiting);
         waiting.BringToFront();
@@ -223,7 +223,9 @@ class MainWindow : Form
     {
         // Nuskha's server may still be starting (just after the PC was switched on).
         tries++;
-        waiting.Text = tries < 60 ? "Starting " + Program.Title + "…" : Program.Title + " is not running on this PC. Restart the PC, or ask for help.";
+        // A quiet white screen first (it usually opens within seconds); words only when it takes long.
+        waiting.Text = tries <= 3 ? "" : tries < 60 ? "Still opening… the shop computer may be starting up."
+                     : Program.Title + " is not running on this PC. Restart the PC, or ask for help.";
         waiting.Visible = true;
         waiting.BringToFront();
         if (tries >= 90) return;

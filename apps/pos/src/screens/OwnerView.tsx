@@ -154,7 +154,7 @@ export function OwnerView(props: { onLeave?: () => void } = {}) {
     return (
       <div className="setup-shell owner-view-gate">
         <form className="card stack" onSubmit={(e) => { e.preventDefault(); void open(); }}>
-          <div className="brand-line"><img src="/icon-48.png" alt="" width="32" height="32" /> <strong>Nuskha · owner at home</strong></div>
+          <div className="brand-line"><img src="/icon.svg" alt="" width="32" height="32" /> <strong>Nuskha · owner at home</strong></div>
           <h1>Your pharmacy, from anywhere</h1>
           <p className="muted">On the shop's Nuskha go to Settings → Owner's laptop, press "Turn on live view", and type the pharmacy code here.</p>
           <label className="field"><span>Pharmacy code (from the shop's Settings)</span>

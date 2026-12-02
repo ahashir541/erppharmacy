@@ -55,6 +55,24 @@ async function call(base: string, key: string, model: string, messages: unknown[
   return String(out.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 }
 
+/** Speech to text (OpenAI Whisper). Main account first, then any spare Groq account. */
+export async function hear(file: Blob, name: string, prompt: string): Promise<string> {
+  const tries = [{ base: AI.base, key: AI.key }, ...SPARES.filter((p) => p.base.includes('groq.com'))];
+  let busy = false;
+  for (const t of tries) {
+    const form = new FormData();
+    form.append('file', file, name);
+    form.append('model', AI.stt);
+    form.append('temperature', '0');
+    form.append('prompt', prompt);
+    const res = await fetch(`${t.base}/audio/transcriptions`, { method: 'POST', headers: { Authorization: `Bearer ${t.key}` }, body: form }).catch(() => null);
+    if (res?.ok) return String((await res.json()).text ?? '').trim();
+    if (res?.status === 429) busy = true; else console.error('speech account failed, trying the next one', res?.status);
+  }
+  if (busy) throw new Busy();
+  throw new Error('Speech answered nothing');
+}
+
 /** Munshi's answer (text model, backup if it is down). */
 export const munshiChat = (messages: unknown[], maxTokens: number) => chat(AI.text, messages, false, maxTokens);
 

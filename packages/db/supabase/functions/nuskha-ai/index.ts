@@ -9,7 +9,7 @@
 // The AI provider is a detail of this file only (secrets AI_API_KEY, AI_BASE_URL, model names);
 // the app and the pharmacy only ever see "Nuskha AI".
 import { serve, adminClient, callerClient, json } from '../_shared/http.ts';
-import { AI, aiAllowed, Busy, chat, licenceClaims, munshiChat, MUNSHI_SYSTEM, parseJson as parse } from '../_shared/ai.ts';
+import { AI, aiAllowed, Busy, chat, hear, licenceClaims, munshiChat, MUNSHI_SYSTEM, parseJson as parse } from '../_shared/ai.ts';
 
 // ---- Who is calling, and may they? ----------------------------------------------------------
 async function allowed(req: Request, body: { licence?: string }): Promise<{ key: string; limit: number | null } | Response> {
@@ -76,15 +76,8 @@ serve(async (req) => {
       const m = /^data:(audio\/[\w.+-]+)(?:;[^,]*)?;base64,(.*)$/.exec(audio);
       if (!m || audio.length > 4_000_000) return json({ error: 'Send a short voice clip' }, 400);
       const bytes = Uint8Array.from(atob(m[2]!), (c) => c.charCodeAt(0));
-      const form = new FormData();
-      form.append('file', new Blob([bytes], { type: m[1] }), m[1]!.includes('webm') ? 'clip.webm' : 'clip.wav');
-      form.append('model', AI.stt);
-      form.append('temperature', '0');
-      form.append('prompt', 'Pharmacy counter in Pakistan. Panadol, Augmentin, Brufen, Risek, ORS, patta, dabba, golia, shishi.');
-      const sres = await fetch(`${AI.base}/audio/transcriptions`, { method: 'POST', headers: { Authorization: `Bearer ${AI.key}` }, body: form });
-      if (sres.status === 429) throw new Busy();
-      if (!sres.ok) throw new Error(`Speech answered ${sres.status}`);
-      const text = String((await sres.json()).text ?? '').trim();
+      const text = await hear(new Blob([bytes], { type: m[1] }), m[1]!.includes('webm') ? 'clip.webm' : 'clip.wav',
+        'Pharmacy counter in Pakistan. Panadol, Augmentin, Brufen, Risek, ORS, patta, dabba, golia, shishi.');
       if (!text) return json({ result: { text: '', lines: [] }, used: take.used, limit: take.limit });
       const out = await chat(AI.text, [{ role: 'system', content: VOICE_SYSTEM }, { role: 'user', content: `${context}\nSaid: "${text}"` }], true, 600);
       return json({ result: { text, ...(parse(out) ?? { lines: [] }) }, used: take.used, limit: take.limit });

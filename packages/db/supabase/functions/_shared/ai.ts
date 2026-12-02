@@ -5,11 +5,11 @@
 export const AI = {
   base: (Deno.env.get('AI_BASE_URL') ?? 'https://api.groq.com/openai/v1').replace(/\/+$/, ''),
   key: Deno.env.get('AI_API_KEY') ?? '',
-  vision: Deno.env.get('AI_VISION_MODEL') ?? 'meta-llama/llama-4-scout-17b-16e-instruct',
+  vision: Deno.env.get('AI_VISION_MODEL') ?? 'qwen/qwen3.8-27b',
   // Text (Munshi, voice bills): OpenAI's open-weight gpt-oss-120b (free tier on the same provider).
   text: Deno.env.get('AI_TEXT_MODEL') ?? 'openai/gpt-oss-120b',
   // Used only if the main text model is down.
-  backup: Deno.env.get('AI_BACKUP_MODEL') ?? 'llama-3.3-70b-versatile',
+  backup: Deno.env.get('AI_BACKUP_MODEL') ?? 'openai/gpt-oss-20b',
   stt: Deno.env.get('AI_STT_MODEL') ?? 'whisper-large-v3', // OpenAI Whisper
 };
 
@@ -82,7 +82,9 @@ export const MUNSHI_SYSTEM = `You are Munshi, the friendly business assistant in
 Answer the owner's question only from the DATA given (today's dashboard, sales, stock, expiry, udhaar, suppliers, regular customers).
 Reply in the language the owner used (Roman Urdu, Urdu or English), short and clear, with exact numbers and Rs amounts.
 If the data does not have the answer, say so and say which Nuskha page shows it. Never give medical advice; for that, say
-"pharmacist se poochhein". Never mention any AI company, model or provider; you are just Munshi from Nuskha.`;
+"pharmacist se poochhein". Never mention any AI company, model or provider; you are just Munshi from Nuskha.
+"Running out" / "khatam ho rahi" means every item at 0 OR below its reorder level: list all of them with how many are left.
+Write plain text only: no markdown, no ** or #, no tables. Use short lines or "- " bullets.`;
 
 // ---- HQ-signed licences (Nuskha Local) ----
 const b64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));

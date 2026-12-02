@@ -15,7 +15,7 @@ import type { PageProps } from './ui.tsx';
 import { NavIcon } from './icons.tsx';
 import { SizeControl } from './SizeControl.tsx';
 
-const LABEL_UR: Record<string, string> = {"dashboard": "ڈیش بورڈ", "pos": "نئی فروخت", "munshi": "منشی", "invoices": "فروخت اور بل", "customers": "گاہک اور ادھار", "whatsapp": "واٹس ایپ یاد دہانیاں", "shifts": "شفٹیں", "products": "ادویات اور اسٹاک", "expiry": "میعاد", "counts": "اسٹاک گنتی", "movements": "اسٹاک کی آمد و رفت", "suppliers": "سپلائرز", "purchases": "خریداری", "expenses": "اخراجات", "accounts": "حسابات", "reports": "رپورٹس", "approvals": "منظوریاں اور الرٹس", "team": "عملہ", "settings": "ترتیبات"};
+const LABEL_UR: Record<string, string> = {"dashboard": "ڈیش بورڈ", "pos": "نئی فروخت", "munshi": "نسخہ AI", "invoices": "فروخت اور بل", "customers": "گاہک اور ادھار", "whatsapp": "واٹس ایپ یاد دہانیاں", "shifts": "شفٹیں", "products": "ادویات اور اسٹاک", "expiry": "میعاد", "counts": "اسٹاک گنتی", "movements": "اسٹاک کی آمد و رفت", "suppliers": "سپلائرز", "purchases": "خریداری", "expenses": "اخراجات", "accounts": "حسابات", "reports": "رپورٹس", "approvals": "منظوریاں اور الرٹس", "team": "عملہ", "settings": "ترتیبات"};
 const GROUP_LABEL_UR: Record<string, string> = {"Overview": "جائزہ", "Sales": "فروخت", "Inventory": "اسٹاک", "Purchasing": "خریداری", "Money": "رقم", "Admin": "انتظام"};
 
 interface NavItem { key: string; label: string; icon: string; group: string; render?: (p: PageProps) => ReactNode; soon?: boolean }
@@ -23,7 +23,7 @@ interface NavItem { key: string; label: string; icon: string; group: string; ren
 const NAV: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', icon: '▦', group: 'Overview', render: (p) => <Dashboard {...p} /> },
   { key: 'pos', label: 'POS / New sale', icon: '⌁', group: 'Overview' },
-  { key: 'munshi', label: 'Munshi', icon: '✦', group: 'Overview', render: (p) => <Munshi {...p} /> },
+  { key: 'munshi', label: 'Nuskha AI', icon: '✦', group: 'Overview', render: (p) => <Munshi {...p} /> },
   { key: 'invoices', label: 'Sales & invoices', icon: '≡', group: 'Sales', render: (p) => <Invoices {...p} /> },
   { key: 'customers', label: 'Customers & udhaar', icon: '☺', group: 'Sales', render: (p) => <Customers {...p} /> },
   { key: 'whatsapp', label: 'WhatsApp & reminders', icon: '✆', group: 'Sales', render: (p) => <WhatsApp {...p} /> },

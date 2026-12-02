@@ -30,14 +30,14 @@ export function SalesTrend(props: PageProps) {
 }
 
 interface Detail {
-  batches: Array<{ batch_number: string; expiry_date: string; qty_base: number; days_left: number; mrp: number | null; retail_price: number | null; blocked: boolean }>;
+  batches: Array<{ batch_number: string; expiry_date: string | null; qty_base: number; days_left: number | null; mrp: number | null; retail_price: number | null; blocked: boolean }>;
   prices: Array<{ at: string; kind: string; unit: string; amount: number; by: string | null }>;
   movements: Array<{ occurred_at: string; movement_type: string; qty_base: number; batch_number: string; who: string | null }>;
 }
 
 export function ProductDrawer(props: PageProps & { productId: string; name: string; onClose: () => void }) {
   const { data, error } = useLoad(() => props.db.office<Detail>('product_detail', props.productId, props.branchId), [props.productId]);
-  const sev = (d: number) => (d < 0 ? ['bad', 'Expired'] : d < 30 ? ['bad', `${d} days`] : d <= 90 ? ['warn', `${d} days`] : ['good', `${d} days`]);
+  const sev = (d: number | null) => (d === null ? ['', 'No expiry'] : d < 0 ? ['bad', 'Expired'] : d < 30 ? ['bad', `${d} days`] : d <= 90 ? ['warn', `${d} days`] : ['good', `${d} days`]);
   return (
     <div className="drawer-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) props.onClose(); }}>
       <aside className="drawer" role="dialog" aria-label={props.name}>
@@ -46,9 +46,9 @@ export function ProductDrawer(props: PageProps & { productId: string; name: stri
         <div className="panel-title">Batches on the shelf (sells first at the top)</div>
         <Table rows={data?.batches ?? null} empty="No stock." cols={[
           { label: 'Batch', value: (r) => <>{r.batch_number}{r.blocked && <span className="tag ctl">Recalled</span>}</> },
-          { label: 'Expiry', value: (r) => { const [tone, text] = sev(r.days_left); return <><span className={`pill ${tone}`}>{text}</span> <span className="muted small">{dateOf(r.expiry_date)}</span></>; } },
+          { label: 'Expiry', value: (r) => { const [tone, text] = sev(r.days_left); return <><span className={`pill ${tone}`}>{text}</span>{r.expiry_date && <> <span className="muted small">{dateOf(r.expiry_date)}</span></>}</>; } },
           { label: 'Qty', value: (r) => r.qty_base, num: true },
-          { label: 'Price', value: (r) => money(r.retail_price), num: true },
+          { label: 'Batch price', value: (r) => (r.retail_price == null ? <span className="muted small" title="This batch sells at the product's price (see Price history)">product price</span> : money(r.retail_price)), num: true },
         ]} />
         <div className="panel-title">Price history</div>
         <Table rows={data?.prices ?? null} empty="No price set." cols={[

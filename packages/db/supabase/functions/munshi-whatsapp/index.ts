@@ -16,7 +16,7 @@ import { AI, aiAllowed, Busy, licenceClaims, munshiChat, MUNSHI_SYSTEM, munshiDa
 const GRAPH = `https://graph.facebook.com/${Deno.env.get('WA_GRAPH_VERSION') ?? 'v21.0'}`;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
-const HELP = `Assalam-o-Alaikum! Main Munshi hoon, Nuskha ka.
+const HELP = `Assalam-o-Alaikum! Main Nuskha AI hoon.
 Apni pharmacy jodne ke liye: Nuskha → Settings → Owner's laptop se view code lein, phir yahan likhein:
 LINK NSK-XXXX-XXXX-XXXX-XXXX
 
@@ -68,17 +68,17 @@ export async function handle(from: string, text: string): Promise<string> {
   }
   if (/^(stop|unlink|band)$/i.test(t)) {
     await db.rpc('wa_unlink', { p_phone: from });
-    return 'Theek hai, Munshi is number se hata diya gaya. Dobara jodne ke liye: LINK <view code>';
+    return 'Theek hai, Nuskha AI is number se hata diya gaya. Dobara jodne ke liye: LINK <view code>';
   }
   const { data: mirror } = await db.rpc('wa_mirror', { p_phone: from });
   if (!mirror) return HELP;
   const allowed = aiAllowed(await licenceClaims(mirror.meta?.licence));
   if (!allowed.ok) {
-    return allowed.code === 'upgrade' ? 'Munshi se WhatsApp par baat Nuskha Premium plan mein hai. Upgrade ke liye Nuskha se rabta karein.'
+    return allowed.code === 'upgrade' ? 'WhatsApp par Nuskha AI Premium plan mein hai. Upgrade ke liye Nuskha se rabta karein.'
       : allowed.code === 'renew' ? 'Aap ka Nuskha licence renew karna hai. Nuskha → Settings → Nuskha licence dekhein.'
       : 'Dukaan ke Nuskha mein licence key daalein (Settings → Nuskha licence), phir dobara poochhein.';
   }
-  if (!AI.key) return 'Munshi abhi chalu nahi hua. Thori der baad koshish karein.';
+  if (!AI.key) return 'Nuskha AI abhi chalu nahi hua. Thori der baad koshish karein.';
   const { data: take } = await db.rpc('ai_take', { p_key: allowed.key, p_limit: allowed.limit, p_units: 3 });
   if (!take?.ok) return `Is mahine ki Nuskha AI ki had (${take?.limit}) poori ho gayi. Agle mahine phir chalega, ya Nuskha se extra pack lein.`;
   const data = JSON.stringify({ pharmacy: mirror.meta?.pharmacy, branch: mirror.meta?.branch, ...munshiDataFromParts(mirror.parts, mirror.meta?.today) }).slice(0, 60_000);
@@ -87,7 +87,7 @@ export async function handle(from: string, text: string): Promise<string> {
                                         { role: 'user', content: t.slice(0, 1000) }], 600);
     return answer.trim() + ago(mirror.pushed_at);
   } catch (e) {
-    return e instanceof Busy ? 'Munshi abhi masroof hai, ek minute baad poochhein.' : 'Munshi abhi jawab nahi de saka. Dobara koshish karein.';
+    return e instanceof Busy ? 'Nuskha AI abhi masroof hai, ek minute baad poochhein.' : 'Nuskha AI abhi jawab nahi de saka. Dobara koshish karein.';
   }
 }
 
@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
     for (const m of change.value?.messages ?? []) {
       if (!m?.from) continue;
       const text = m.type === 'text' ? String(m.text?.body ?? '') : '';
-      jobs.push((text ? handle(m.from, text) : Promise.resolve('Abhi Munshi sirf likhe hue sawal samajhta hai. Apna sawal likh kar bhejein.'))
+      jobs.push((text ? handle(m.from, text) : Promise.resolve('Abhi Nuskha AI sirf likhe hue sawal samajhta hai. Apna sawal likh kar bhejein.'))
         .then((answer) => (test ? answers.push({ to: m.from, text: answer }) : reply(m.from, answer))).catch((e) => console.error('munshi', e)));
     }
   }

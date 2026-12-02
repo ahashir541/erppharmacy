@@ -199,14 +199,15 @@ export function Expiry(props: PageProps) {
   const [adjust, setAdjust] = useState<ExpiryRow | null>(null);
   const { data, error, reload } = useLoad(() => props.db.office<ExpiryRow[]>('expiry', props.branchId), []);
   const test = BUCKETS.find((b) => b[0] === bucket)![2];
-  const rows = (data ?? []).filter((r) => test(r.days_left));
+  const dated = (data ?? []).filter((r) => r.days_left !== null); // no expiry date = nothing to watch here
+  const rows = dated.filter((r) => test(r.days_left));
   return (
     <>
       <PageHead title="Expiry" sub="Batches on the shelf by how soon they expire. Expired and recalled batches are never sold." />
       <div className="tabs">
         {BUCKETS.map(([k, label, fn]) => (
           <button key={k} type="button" className={`tab${bucket === k ? ' on' : ''}`} onClick={() => setBucket(k)}>
-            {label} <span className="count">{(data ?? []).filter((r) => fn(r.days_left)).length}</span>
+            {label} <span className="count">{dated.filter((r) => fn(r.days_left)).length}</span>
           </button>
         ))}
       </div>

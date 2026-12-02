@@ -87,9 +87,9 @@ try {
   check('without a licence, Nuskha AI says to enter the key', /licence/i.test(realAiAnswer?.body ?? ''), `${realAiAnswer?.status} ${realAiAnswer?.body?.slice(0, 80)}`);
 
   // ---- Munshi ----
-  await page.getByRole('button', { name: 'Munshi' }).first().click();
+  await page.getByRole('button', { name: 'Nuskha AI' }).first().click();
   await page.getByText('Regular customers found').waitFor();
-  await page.getByPlaceholder(/Munshi se poochhein/).fill('Aaj kitni sale hui?');
+  await page.getByPlaceholder(/Nuskha AI se poochhein/).fill('Aaj kitni sale hui?');
   await page.getByRole('button', { name: 'Poochho' }).click();
   check('Munshi answers in the chat', await page.getByText('Aaj 1 bill, sale Rs 38.').waitFor({ timeout: 10_000 }).then(() => true, () => false));
   check('Munshi lists load (monthly reminders, found regulars)', await page.getByText('No regular customer').waitFor({ timeout: 15_000 }).then(() => true, () => false)

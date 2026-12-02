@@ -21,7 +21,7 @@ const STARTERS = ['Aaj kitni sale aur kitna profit hua?', 'Kaunsi dawaiyan khata
 export function Munshi(props: PageProps) {
   return (
     <>
-      <PageHead title="Munshi" sub="Your assistant: answers about your business, and reminds your regular customers every month" />
+      <PageHead title="Nuskha AI" sub="Your assistant: answers about your business, and reminds your regular customers every month" />
       <div className="munshi-grid">
         <div className="stack">
           <AskMunshi {...props} />
@@ -37,7 +37,7 @@ export function Munshi(props: PageProps) {
 }
 
 function AskMunshi(props: PageProps) {
-  const [chat, setChat] = useState<Msg[]>([{ role: 'munshi', text: 'Assalam-o-Alaikum! Main Munshi hoon. Aaj ki sale, stock, expiry ya udhaar ke baare mein kuch bhi poochhein.' }]);
+  const [chat, setChat] = useState<Msg[]>([{ role: 'munshi', text: 'Assalam-o-Alaikum! Main Nuskha AI hoon. Aaj ki sale, stock, expiry ya udhaar ke baare mein kuch bhi poochhein.' }]);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [left, setLeft] = useState<string | null>(null);
@@ -53,7 +53,7 @@ function AskMunshi(props: PageProps) {
       if (r.limit) setLeft(`${Math.max(0, r.limit - (r.used ?? 0))} of ${r.limit} Nuskha AI uses left this month`);
     } catch (e) {
       const m = errorText(e);
-      setChat((c) => [...c, { role: 'munshi', text: /Premium/.test(m) ? 'Munshi se baat Nuskha Premium plan mein hai. Upgrade ke liye Nuskha se rabta karein.' : m }]);
+      setChat((c) => [...c, { role: 'munshi', text: /Premium/.test(m) ? 'Nuskha AI Premium plan mein hai. Upgrade ke liye Nuskha se rabta karein.' : m }]);
     } finally {
       setBusy(false);
       window.setTimeout(() => end.current?.scrollIntoView({ block: 'end' }), 50);
@@ -63,8 +63,7 @@ function AskMunshi(props: PageProps) {
     <div className="panel munshi-chat">
       <div className="munshi-head">
         <span className="munshi-avatar" aria-hidden><NavIcon name="munshi" /></span>
-        <div className="dash-title">Ask Munshi <Info text="Answers from your own shop's numbers. Roman Urdu, Urdu or English." /></div>
-        <span className="pill">Nuskha AI</span>
+        <div className="dash-title">Ask Nuskha AI <Info text="Answers from your own shop's numbers. Roman Urdu, Urdu or English." /></div>
       </div>
       <div className={`munshi-msgs${chat.length === 1 && !busy ? ' empty' : ''}`}>
         {chat.length === 1 && !busy ? (
@@ -74,12 +73,12 @@ function AskMunshi(props: PageProps) {
             <span className="muted">Sale, stock, expiry ya udhaar: kuch bhi poochhein.</span>
           </div>
         ) : chat.map((m, i) => <div key={i} className={`munshi-msg ${m.role}`}>{m.text}</div>)}
-        {busy && <div className="munshi-msg munshi muted">Munshi hisaab dekh raha hai…</div>}
+        {busy && <div className="munshi-msg munshi muted">Nuskha AI hisaab dekh raha hai…</div>}
         <div ref={end} />
       </div>
       <div className="munshi-starters">{STARTERS.map((s) => <button key={s} type="button" className="chip" disabled={busy} onClick={() => void ask(s)}>{s}</button>)}</div>
       <form className="munshi-ask" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Munshi se poochhein… (Roman Urdu, Urdu ya English)" maxLength={500} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nuskha AI se poochhein… (Roman Urdu, Urdu ya English)" maxLength={500} />
         <button className="btn primary" disabled={busy || !q.trim()}>Poochho</button>
       </form>
       {left && <p className="muted small">{left}</p>}
@@ -138,9 +137,9 @@ function FoundRegulars(props: PageProps) {
   };
   return (
     <div className="panel">
-      <div className="panel-title">Regular customers found <Info text="They bought the same medicine in 3 or more of the last 6 months. Make it regular and Munshi reminds them every month." /></div>
+      <div className="panel-title">Regular customers found <Info text="They bought the same medicine in 3 or more of the last 6 months. Make it regular and Nuskha reminds them every month." /></div>
       {msg && <div className="form-error">{msg}</div>}
-      <Table rows={list.data} error={list.error} empty="Nothing new yet. Munshi checks your sales every day." cols={[
+      <Table rows={list.data} error={list.error} empty="Nothing new yet. Nuskha checks your sales every day." cols={[
         { label: 'Customer', value: (s) => <strong>{s.name}</strong> },
         { label: 'Medicine', value: (s) => <>{s.medicine}<div className="muted small">{s.months} months · usually around the {s.usual_day}th</div></> },
         { label: '', value: (s) => (done[`${s.customer_id}:${s.product_id}`] ? <span className="pill good">Regular</span>
@@ -158,10 +157,10 @@ function MunshiOnWhatsApp(props: PageProps) {
   const code = st?.view_code ?? null;
   return (
     <div className="panel">
-      <div className="panel-title">Munshi on your WhatsApp <span className="pill">Nuskha AI</span></div>
+      <div className="panel-title">Nuskha AI on your WhatsApp</div>
       <ol className="small munshi-steps">
         <li>Settings → <b>Owner's laptop</b> → Turn on</li>
-        <li>From your own WhatsApp, send <b>LINK {code ?? 'NSK-…'}</b> to {MUNSHI_WHATSAPP ? <b>+{MUNSHI_WHATSAPP}</b> : "Nuskha's Munshi number"}.</li>
+        <li>From your own WhatsApp, send <b>LINK {code ?? 'NSK-…'}</b> to {MUNSHI_WHATSAPP ? <b>+{MUNSHI_WHATSAPP}</b> : "Nuskha AI's number"}.</li>
         <li>Ask anything. <b>STOP</b> to disconnect.</li>
       </ol>
       {MUNSHI_WHATSAPP && code && (

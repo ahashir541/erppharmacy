@@ -53,7 +53,7 @@ export async function aiCall(db: PGlite, licenceToken: string | null, owner: Cla
   if (!licenceToken) throw new ApiError('Enter your Nuskha licence key first (Settings → Nuskha licence)', 403);
   const task = String(body.task ?? '');
   if (!['ping', 'rx', 'voice', 'munshi'].includes(task)) throw new ApiError('Unknown task', 400);
-  if (task === 'munshi' && !owner) throw new ApiError('Munshi is for the owner. Sign in as the owner.', 403);
+  if (task === 'munshi' && !owner) throw new ApiError('Nuskha AI chat is for the owner. Sign in as the owner.', 403);
   const payload: Record<string, unknown> = { task, licence: licenceToken };
   if (task === 'rx' || task === 'voice') {
     payload.products = await productNames(db);

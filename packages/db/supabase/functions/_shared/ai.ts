@@ -15,29 +15,44 @@ export const AI = {
 
 export class Busy extends Error { constructor() { super('Nuskha AI is busy right now. Try again in a minute.'); } }
 
+// Spare free accounts for text (Munshi, voice bills). When the main account hits its free daily
+// limit (or is down), the next one answers, so owners keep getting replies. Each secret is
+// "base url|api key|model", e.g. AI_SPARE_1 = https://api.cerebras.ai/v1|<key>|gpt-oss-120b
+const SPARES = ['AI_SPARE_1', 'AI_SPARE_2', 'AI_SPARE_3', 'AI_SPARE_4']
+  .map((n) => (Deno.env.get(n) ?? '').split('|').map((x) => x.trim()))
+  .filter((p) => p.length === 3 && p[0] && p[1] && p[2])
+  .map(([base, key, model]) => ({ base: base!.replace(/\/+$/, ''), key: key!, model: model! }));
+
 export async function chat(model: string, messages: unknown[], jsonOut: boolean, maxTokens = 1200): Promise<string> {
-  if (model === AI.text && AI.backup && AI.backup !== AI.text) {
+  if (model !== AI.text) return call(AI.base, AI.key, model, messages, jsonOut, maxTokens);
+  const tries = [{ base: AI.base, key: AI.key, model: AI.text }, ...SPARES,
+    ...(AI.backup && AI.backup !== AI.text ? [{ base: AI.base, key: AI.key, model: AI.backup }] : [])];
+  let busy = false;
+  for (const t of tries) {
     try {
-      const out = await call(model, messages, jsonOut, maxTokens);
+      const out = await call(t.base, t.key, t.model, messages, jsonOut, maxTokens);
       if (out.trim()) return out;
-    } catch (e) { if (e instanceof Busy) throw e; console.error('text model failed, using backup', String(e)); }
-    return call(AI.backup, messages, jsonOut, maxTokens);
+    } catch (e) {
+      if (e instanceof Busy) busy = true;
+      else console.error('AI account failed, trying the next one', String(e));
+    }
   }
-  return call(model, messages, jsonOut, maxTokens);
+  if (busy) throw new Busy();
+  throw new Error('AI answered nothing');
 }
 
-async function call(model: string, messages: unknown[], jsonOut: boolean, maxTokens: number): Promise<string> {
-  const res = await fetch(`${AI.base}/chat/completions`, {
+async function call(base: string, key: string, model: string, messages: unknown[], jsonOut: boolean, maxTokens: number): Promise<string> {
+  const res = await fetch(`${base}/chat/completions`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${AI.key}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model, messages, temperature: 0.1, max_tokens: maxTokens, ...(jsonOut ? { response_format: { type: 'json_object' } } : {}),
-      // gpt-oss thinks before answering: keep the thinking short and out of the reply.
-      ...(model.includes('gpt-oss') ? { reasoning_effort: 'low', include_reasoning: false, max_tokens: maxTokens + 1500 } : {}) }),
+      // gpt-oss thinks before answering: keep the thinking short (the reply itself stays in content).
+      ...(model.includes('gpt-oss') ? { reasoning_effort: 'low', max_tokens: maxTokens + 1500 } : {}) }),
   });
   if (res.status === 429) throw new Busy();
   if (!res.ok) throw new Error(`AI answered ${res.status}`);
   const out = await res.json();
-  return String(out.choices?.[0]?.message?.content ?? '');
+  return String(out.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 }
 
 /** Munshi's answer (text model, backup if it is down). */

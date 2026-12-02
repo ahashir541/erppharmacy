@@ -49,7 +49,13 @@ describe('payments', () => {
 
 describe('FEFO', () => {
   const today = '2026-10-28';
-  const b = (batchId: string, expiryDate: string, qtyBase: number, blocked = false) => ({ batchId, expiryDate, qtyBase, blocked });
+  const b = (batchId: string, expiryDate: string | null, qtyBase: number, blocked = false) => ({ batchId, expiryDate, qtyBase, blocked });
+  it('sells stock with no expiry date, after every dated batch', () => {
+    expect(allocateFefo([b('undated', null, 1000), b('dated', '2027-01-01', 2)], 5, today)).toEqual({
+      allocations: [{ batchId: 'dated', qtyBase: 2 }, { batchId: 'undated', qtyBase: 3 }], shortBy: 0,
+    });
+    expect(allocateFefo([b('only', null, 1005000)], 10, today)).toEqual({ allocations: [{ batchId: 'only', qtyBase: 10 }], shortBy: 0 });
+  });
   it('sells the batch expiring first, then the next', () => {
     expect(allocateFefo([b('late', '2027-06-01', 50), b('soon', '2026-12-01', 3)], 5, today)).toEqual({
       allocations: [{ batchId: 'soon', qtyBase: 3 }, { batchId: 'late', qtyBase: 2 }], shortBy: 0,

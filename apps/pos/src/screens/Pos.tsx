@@ -496,7 +496,7 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
                       {l.product.units.map((u) => <option key={u.product_unit_id} value={u.product_unit_id}>{unitLabel(u)}{u.factor > 1 ? ` of ${u.factor}` : ''}</option>)}
                     </select>
                     <span className={`c-sub${first ? expiryTone(first.expiry) : ''}`}>
-                      {first ? `exp ${shortDate(first.expiry)}` : t('pos.out_of_stock')}
+                      {first ? (first.expiry ? `exp ${shortDate(first.expiry)}` : 'no expiry') : t('pos.out_of_stock')}
                     </span>
                     <label className="mini" title="Price (F5)">Rs
                       <input className="num" inputMode="decimal" aria-label={t('pos.col_price')}

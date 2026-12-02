@@ -11,7 +11,7 @@ interface PharmacyRow {
   trial_ends_at: string | null; grace_ends_at: string | null; read_only_from: string | null; created_at: string;
   price: number | null; cycle: string | null; last_checkin_at: string | null; app_version: string | null; installs: number; unpaid: number; key_hint: string | null;
 }
-interface Feature { code: string; module: string; name: string; kind?: string }
+interface Feature { code: string; module: string; name: string; kind?: string | undefined }
 interface Plan { id: string; code: string; name: string; price_monthly: number; price_yearly: number; trial_days: number; is_public: boolean; sort_order: number;
   features: Record<string, { enabled: boolean; limit: number | null }> }
 interface PlansData { plans: Plan[]; features: Feature[]; payment_instructions: string | null }
@@ -26,6 +26,9 @@ const ago = (t: string | null) => {
   const h = (Date.now() - Date.parse(t)) / 3_600_000;
   return h < 1 ? 'just now' : h < 48 ? `${Math.floor(h)} h ago` : `${Math.floor(h / 24)} days ago`;
 };
+const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, '').replace(/^0/, '92')}`;
+const daysLeft = (t: string | null) => (t ? Math.ceil((Date.parse(t) - Date.now()) / 86_400_000) : null);
+const trialText = (t: string | null) => { const n = daysLeft(t) ?? 0; return n > 0 ? `${n} days left` : 'trial over'; };
 const isLimit = (f: Feature) => (f.kind ? f.kind === 'limit' : f.code.startsWith('max_'));
 
 // ---- Overview -----------------------------------------------------------------------------------
@@ -36,6 +39,8 @@ export function Overview(props: { go: Go }) {
   const by = (d?.tenants ?? {}) as Record<string, number>;
   const quiet = (list.data ?? []).filter((p) => p.status !== 'cancelled' && (!p.last_checkin_at || Date.now() - Date.parse(p.last_checkin_at) > 3 * 86_400_000));
   const late = (list.data ?? []).filter((p) => ['grace', 'read_only'].includes(p.status) || p.unpaid > 0);
+  const ending = (list.data ?? []).filter((p) => p.status === 'trial' && p.trial_ends_at && Date.parse(p.trial_ends_at) - Date.now() < 7 * 86_400_000)
+    .sort((a, b) => Date.parse(a.trial_ends_at!) - Date.parse(b.trial_ends_at!));
   return (
     <>
       <PageHead title="Overview" sub="Your Nuskha business at a glance" />
@@ -63,33 +68,70 @@ export function Overview(props: { go: Go }) {
             <li key={p.id}><button type="button" className="link-btn" onClick={() => props.go('pharmacies', p.id)}>{p.name}</button><span>{pill(p.status)} {rs(p.unpaid)}</span></li>
           ))}</ul> : <p className="muted small">Nothing unpaid.</p>}
         </section>
+        <section className="panel">
+          <div className="panel-title">Trials ending this week</div>
+          {ending.length ? <ul className="attention">{ending.map((p) => (
+            <li key={p.id}><button type="button" className="link-btn" onClick={() => props.go('pharmacies', p.id)}>{p.name}</button>
+              <span className="muted small">{trialText(p.trial_ends_at)} · {p.plan_name}</span></li>
+          ))}</ul> : <p className="muted small">No trial ends in the next 7 days.</p>}
+        </section>
+        <section className="panel">
+          <div className="panel-title">Quick actions</div>
+          <div className="row-actions wrap">
+            <button type="button" className="btn primary" onClick={() => props.go('pharmacies', 'new')}>+ Add pharmacy</button>
+            <button type="button" className="btn" onClick={() => props.go('payments')}>Check payments</button>
+            <button type="button" className="btn" onClick={() => props.go('plans')}>Plans & prices</button>
+            <button type="button" className="btn" onClick={() => props.go('announcements')}>Send announcement</button>
+          </div>
+        </section>
       </div>
     </>
   );
 }
 
 // ---- Pharmacies ---------------------------------------------------------------------------------
+const FILTERS: Array<[string, string, (p: PharmacyRow) => boolean]> = [
+  ['all', 'All', (p) => p.status !== 'cancelled'],
+  ['trial', 'On trial', (p) => p.status === 'trial'],
+  ['active', 'Paying', (p) => p.status === 'active'],
+  ['late', 'Late / read-only', (p) => ['grace', 'read_only', 'suspended'].includes(p.status) || p.unpaid > 0],
+  ['quiet', 'Not seen 3+ days', (p) => p.status !== 'cancelled' && (!p.last_checkin_at || Date.now() - Date.parse(p.last_checkin_at) > 3 * 86_400_000)],
+  ['cancelled', 'Cancelled', (p) => p.status === 'cancelled'],
+];
+
 export function Pharmacies(props: { openId: string | null; onOpen: (id: string | null) => void }) {
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(props.openId === 'new');
   const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [plan, setPlan] = useState('');
   const list = useLoad(() => call<PharmacyRow[]>('pharmacies'), []);
-  if (props.openId) return <PharmacyDetail id={props.openId} onBack={() => { props.onOpen(null); list.reload(); }} />;
-  const rows = (list.data ?? []).filter((p) => !q || `${p.name} ${p.owner_name} ${p.city} ${p.owner_phone}`.toLowerCase().includes(q.toLowerCase()));
+  if (props.openId && props.openId !== 'new') return <PharmacyDetail id={props.openId} onBack={() => { props.onOpen(null); list.reload(); }} />;
+  const all = list.data ?? [];
+  const test = FILTERS.find((f) => f[0] === filter)?.[2] ?? (() => true);
+  const planNames = Array.from(new Set(all.map((p) => p.plan_name))).sort();
+  const rows = all.filter(test).filter((p) => !plan || p.plan_name === plan)
+    .filter((p) => !q || `${p.name} ${p.owner_name} ${p.city} ${p.owner_phone}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
-      <PageHead title="Pharmacies" sub="Every pharmacy using Nuskha: plan, status, and when its PC last checked in">
+      <PageHead title="Pharmacies" sub="Every pharmacy using Nuskha. Click one to edit it, change its plan, trial or billing.">
         <button type="button" className="btn primary" onClick={() => setAdding(true)}>+ Add pharmacy</button>
       </PageHead>
-      <div className="filters"><input placeholder="Search name, owner, city, phone" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-      <Table rows={list.data ? rows : null} error={list.error} onRow={(r) => props.onOpen(r.id)} empty="No pharmacies yet. Add your first one." cols={[
+      <div className="chips">{FILTERS.map(([k, l, f]) => (
+        <button key={k} type="button" className={`chip${filter === k ? ' on' : ''}`} onClick={() => setFilter(k)}>{l} <span className="chip-count">{all.filter(f).length}</span></button>
+      ))}</div>
+      <div className="filters">
+        <input placeholder="Search name, owner, city, phone" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select value={plan} onChange={(e) => setPlan(e.target.value)} aria-label="Plan"><option value="">Every plan</option>{planNames.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+      </div>
+      <Table rows={list.data ? rows : null} error={list.error} onRow={(r) => props.onOpen(r.id)} empty={all.length ? 'No pharmacy matches.' : 'No pharmacies yet. Add your first one.'} cols={[
         { label: 'Pharmacy', value: (r) => <><strong>{r.name}</strong><div className="muted small">{[r.owner_name, r.city, r.owner_phone].filter(Boolean).join(' · ')}</div></> },
-        { label: 'Plan', value: (r) => r.plan_name },
-        { label: 'Status', value: (r) => <>{pill(r.status)}{r.status === 'trial' && r.trial_ends_at && <div className="muted small">until {dateOf(r.trial_ends_at)}</div>}</> },
-        { label: 'Price', value: (r) => (r.price !== null ? `${rs(r.price)} / ${r.cycle === 'yearly' ? 'year' : 'month'}` : '—'), num: true },
+        { label: 'Plan', value: (r) => <>{r.plan_name}<div className="muted small">{r.price !== null ? `${rs(r.price)} / ${r.cycle === 'yearly' ? 'year' : 'month'}` : 'not billed'}</div></> },
+        { label: 'Status', value: (r) => <>{pill(r.status)}{r.status === 'trial' && r.trial_ends_at && <div className="muted small">{trialText(r.trial_ends_at)}</div>}</> },
         { label: 'Unpaid', value: (r) => (r.unpaid ? <span className="bad-text">{rs(r.unpaid)}</span> : '—'), num: true },
         { label: 'Last check-in', value: (r) => <>{ago(r.last_checkin_at)}{r.app_version && <div className="muted small">v{r.app_version}</div>}</> },
+        { label: '', value: (r) => (r.owner_phone ? <a className="btn small-btn wa-mini" href={waLink(r.owner_phone)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>WhatsApp</a> : null) },
       ]} />
-      {adding && <AddPharmacy onClose={() => setAdding(false)} onAdded={() => list.reload()} />}
+      {adding && <AddPharmacy onClose={() => { setAdding(false); if (props.openId === 'new') props.onOpen(null); }} onAdded={() => list.reload()} />}
     </>
   );
 }
@@ -157,69 +199,152 @@ function AddPharmacy(props: { onClose: () => void; onAdded: () => void }) {
 }
 
 interface Detail {
-  pharmacy: Record<string, unknown> & { id: string; name: string; status: string; owner_phone: string; trial_ends_at: string | null; read_only_from: string | null; offline_licence_days: number };
+  pharmacy: Record<string, unknown> & { id: string; name: string; status: string; owner_name: string; owner_phone: string; owner_email: string; city: string;
+    trial_ends_at: string | null; read_only_from: string | null; offline_licence_days: number; created_at: string };
   plan: string; key_hint: string | null;
   subscription: { plan_id: string; billing_cycle: string; price: number; status: string; current_period_end: string } | null;
   invoices: Array<{ id: string; invoice_number: string; amount: number; period_start: string; period_end: string; due_at: string; status: string }>;
   payments: Array<{ id: string; method: string; amount: number; reference: string; submitted_at: string; status: string }>;
   installs: Array<{ id: string; machine: string | null; app_version: string | null; first_seen_at: string; last_checkin_at: string; checkins: number; stats: Record<string, unknown>; blocked_at: string | null; backup_key?: string | null }>;
-  features: Array<{ code: string; name: string; module: string; enabled: boolean; limit: number | null; override: { enabled: boolean; limit: number | null; reason: string } | null }>;
+  features: Array<{ code: string; name: string; module: string; kind?: string; enabled: boolean; limit: number | null; override: { enabled: boolean; limit: number | null; reason: string } | null }>;
   log: Array<{ action: string; details: Record<string, unknown>; occurred_at: string }>;
 }
 
+type DetailModal = null | 'edit' | 'plan' | 'trial' | 'status' | 'billing' | 'key' | 'delete';
 function PharmacyDetail(props: { id: string; onBack: () => void }) {
   const d = useLoad(() => call<Detail>('pharmacy', props.id), [props.id]);
-  const [modal, setModal] = useState<null | 'status' | 'billing' | 'key' | 'delete'>(null);
+  const plans = useLoad(() => call<PlansData>('plans'), []);
+  const [modal, setModal] = useState<DetailModal>(null);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [tab, setTab] = useState<'money' | 'pcs' | 'features' | 'history'>('features');
   const x = d.data;
   if (!x) return d.error ? <div className="form-error">{d.error}</div> : <div className="loading-row"><span className="spinner small" /></div>;
   const p = x.pharmacy;
+  const planName = plans.data?.plans.find((pl) => pl.code === x.plan)?.name ?? x.plan;
   const act = async (fn: () => Promise<unknown>) => { setErr(null); try { await fn(); d.reload(); } catch (e) { setErr(errorText(e)); } };
+  const done = () => { setModal(null); d.reload(); };
+  const left = daysLeft(p.trial_ends_at);
+  const unpaid = x.invoices.filter((i) => ['due', 'overdue', 'submitted'].includes(i.status)).reduce((a, i) => a + Number(i.amount), 0);
+  const toCheck = x.payments.filter((m) => m.status === 'pending').length;
   return (
     <>
-      <PageHead title={p.name} sub={`${[p.owner_name, p.city, p.owner_phone].filter(Boolean).join(' · ')}`}>
-        <button type="button" className="btn ghost" onClick={props.onBack}>← All pharmacies</button>
-        <button type="button" className="btn" onClick={() => setModal('status')}>Change status</button>
-        <button type="button" className="btn danger-outline" onClick={() => setModal('delete')}>Delete</button>
-        <button type="button" className="btn primary" onClick={() => setModal('billing')}>{x.subscription ? 'Change plan / price' : 'Start billing'}</button>
-      </PageHead>
-      {err && <div className="form-error">{err}</div>}
-      <div className="stats">
-        <Stat label="Status" value={pill(p.status)} sub={p.status === 'trial' ? `trial until ${dateOf(p.trial_ends_at)}` : p.read_only_from ? `read-only from ${timeOf(p.read_only_from)}` : undefined} />
-        <Stat label="Plan" value={x.plan} sub={x.subscription ? `${rs(x.subscription.price)} / ${x.subscription.billing_cycle === 'yearly' ? 'year' : 'month'}` : 'not billed yet'} />
-        <Stat label="Licence key" value={x.key_hint ? `…${x.key_hint}` : 'none'} sub={<button type="button" className="link-btn" onClick={() => setModal('key')}>New key</button>} />
-        <Stat label="Works offline for" value={`${p.offline_licence_days} days`} />
-        <Stat label="Gets updates" value={
-          <select value={String(p.release_channel ?? 'stable')} onChange={(e) => void act(() => call('set_release_channel', p.id, e.target.value))} aria-label="Update channel">
-            <option value="stable">With everyone (stable)</option><option value="beta">First (beta)</option><option value="internal">Test pharmacy (internal)</option>
-          </select>} />
+      <button type="button" className="link-btn back-link" onClick={props.onBack}>← All pharmacies</button>
+      <div className="page-head">
+        <div>
+          <h1 className="title-with-pill">{p.name} {pill(p.status)}</h1>
+          <div className="muted">{[p.owner_name, p.city].filter(Boolean).join(' · ') || 'No owner details yet'}</div>
+        </div>
+        <div className="page-actions">
+          <button type="button" className="btn" onClick={() => setModal('edit')}>✎ Edit details</button>
+          <button type="button" className="btn" onClick={() => setModal('plan')}>Change plan</button>
+          <button type="button" className="btn primary" onClick={() => setModal('billing')}>{x.subscription ? 'Billing' : 'Start billing'}</button>
+        </div>
       </div>
+      {err && <div className="form-error">{err}</div>}
+
+      <div className="stats">
+        <Stat label="Status" value={pill(p.status)} tone={['read_only', 'suspended', 'cancelled'].includes(p.status) ? 'bad' : p.status === 'grace' ? 'warn' : undefined}
+          sub={<>{p.status === 'trial' && left !== null ? <>{left > 0 ? `${left} days left (${dateOf(p.trial_ends_at)})` : 'trial over'} · </> : p.read_only_from ? <>read-only from {timeOf(p.read_only_from)} · </> : null}
+            <button type="button" className="link-btn" onClick={() => setModal('status')}>Change</button></>} />
+        <Stat label="Plan" value={planName}
+          sub={<>{x.subscription ? `${rs(x.subscription.price)} / ${x.subscription.billing_cycle === 'yearly' ? 'year' : 'month'}` : 'not billed'} · <button type="button" className="link-btn" onClick={() => setModal('plan')}>Change</button></>} />
+        <Stat label="Free trial" value={p.status === 'trial' && left !== null && left > 0 ? `${left} days` : '—'}
+          sub={<button type="button" className="link-btn" onClick={() => setModal('trial')}>{p.status === 'trial' ? 'Extend trial' : 'Give a trial'}</button>} />
+        <Stat label="Unpaid" value={unpaid ? rs(unpaid) : '—'} tone={unpaid ? 'bad' : undefined}
+          sub={toCheck ? <button type="button" className="link-btn" onClick={() => setTab('money')}>{toCheck} payment{toCheck > 1 ? 's' : ''} to check</button> : x.subscription ? `next bill ${dateOf(x.subscription.current_period_end)}` : undefined} />
+      </div>
+
       <div className="grid-2">
         <section className="panel">
-          <div className="panel-title">Invoices</div>
-          <Table rows={x.invoices} empty="No invoices. Start billing to send the first one." cols={[
-            { label: 'Invoice', value: (i) => <><strong>{i.invoice_number}</strong><div className="muted small">{dateOf(i.period_start)} – {dateOf(i.period_end)}</div></> },
-            { label: 'Due', value: (i) => dateOf(i.due_at) },
-            { label: 'Amount', value: (i) => rs(i.amount), num: true },
-            { label: 'Status', value: (i) => <span className={`pill ${i.status === 'paid' ? 'good' : i.status === 'overdue' ? 'bad' : 'warn'}`}>{i.status}</span> },
-          ]} />
+          <div className="panel-title">Contact <button type="button" className="link-btn panel-link" onClick={() => setModal('edit')}>Edit</button></div>
+          <dl className="facts">
+            <dt>Owner</dt><dd>{p.owner_name || <span className="muted">—</span>}</dd>
+            <dt>Mobile</dt><dd>{p.owner_phone ? <span className="row-actions inline">{p.owner_phone}
+              <a className="btn small-btn wa-mini" href={waLink(p.owner_phone)} target="_blank" rel="noreferrer">WhatsApp</a>
+              <a className="btn small-btn" href={`tel:${p.owner_phone}`}>Call</a></span> : <span className="muted">—</span>}</dd>
+            <dt>Email</dt><dd>{p.owner_email && !p.owner_email.endsWith('@medflow.local') ? p.owner_email : <span className="muted">—</span>}</dd>
+            <dt>City</dt><dd>{p.city || <span className="muted">—</span>}</dd>
+            <dt>Customer since</dt><dd>{dateOf(p.created_at)}</dd>
+          </dl>
         </section>
         <section className="panel">
-          <div className="panel-title">Payments</div>
-          <Table rows={x.payments} empty="No payments yet." cols={[
-            { label: 'When', value: (m) => timeOf(m.submitted_at) },
-            { label: 'How', value: (m) => <>{m.method}<div className="muted small">{m.reference}</div></> },
-            { label: 'Amount', value: (m) => rs(m.amount), num: true },
-            { label: 'Status', value: (m) => (m.status === 'pending' ? (
-              <div className="row-actions">
-                <button type="button" className="btn small-btn primary" onClick={() => void act(() => call('review_payment', m.id, true, null))}>Money received</button>
-                <button type="button" className="btn small-btn" onClick={() => void act(() => call('review_payment', m.id, false, 'Payment not found'))}>Not found</button>
-              </div>) : <span className={`pill ${m.status === 'verified' ? 'good' : 'bad'}`}>{m.status}</span>) },
-          ]} />
+          <div className="panel-title">Licence & updates</div>
+          <dl className="facts">
+            <dt>Licence key</dt><dd>{x.key_hint ? <code className="key-code">…{x.key_hint}</code> : 'none'} <button type="button" className="link-btn" onClick={() => setModal('key')}>Make a new key</button></dd>
+            <dt>Works without internet for</dt><dd>{p.offline_licence_days} days <button type="button" className="link-btn" onClick={() => setModal('edit')}>Change</button></dd>
+            <dt>Gets updates</dt><dd>
+              <select value={String(p.release_channel ?? 'stable')} onChange={(e) => void act(() => call('set_release_channel', p.id, e.target.value))} aria-label="Update channel">
+                <option value="stable">With everyone (stable)</option><option value="beta">First (beta)</option><option value="internal">Test pharmacy (internal)</option>
+              </select></dd>
+            <dt>PCs</dt><dd>{x.installs.length ? `${x.installs.length} · last check-in ${ago(x.installs.map((i) => i.last_checkin_at).sort().at(-1) ?? null)}` : <span className="muted">not installed yet</span>}</dd>
+          </dl>
         </section>
+      </div>
+
+      <div className="tabs" role="tablist">
+        {([['features', 'Features & limits'], ['money', `Invoices & payments${toCheck ? ` (${toCheck})` : ''}`], ['pcs', `PCs (${x.installs.length})`], ['history', 'History']] as const).map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{l}</button>
+        ))}
+      </div>
+
+      {tab === 'features' && (
         <section className="panel">
-          <div className="panel-title">PCs running Nuskha</div>
+          <p className="muted small">Ticked = this pharmacy can use it. It comes from the <strong>{planName}</strong> plan unless marked <span className="pill warn">custom</span>.
+            Limits: blank = no limit. Changes reach the pharmacy at its next check-in.</p>
+          <ul className="feature-list">
+            {x.features.filter((f) => f.code !== 'tax_integration').map((f) => {
+              const limit = isLimit(plans.data?.features.find((k) => k.code === f.code) ?? { code: f.code, module: f.module, name: f.name });
+              return (
+                <li key={f.code}>
+                  <label className="check">
+                    <input type="checkbox" checked={f.enabled} onChange={(e) => void act(() => call('set_tenant_feature', p.id, f.code, e.target.checked, f.limit, 'Changed in HQ', null))} />
+                    <span>{f.name}</span>
+                  </label>
+                  <span className="feature-side">
+                    {limit && f.enabled && (
+                      <input key={`${f.code}:${f.limit}`} className="threshold" inputMode="numeric" placeholder="no limit" defaultValue={f.limit ?? ''} aria-label={`${f.name} limit`}
+                        onBlur={(e) => { const v = e.target.value.trim() === '' ? null : Number(e.target.value); if (v !== f.limit) void act(() => call('set_tenant_feature', p.id, f.code, true, v, 'Limit changed in HQ', null)); }} />
+                    )}
+                    {f.override && <><span className="pill warn">custom</span>
+                      <button type="button" className="link-btn" title="Use what the plan says" onClick={() => void act(() => call('clear_tenant_feature', p.id, f.code))}>Reset</button></>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {tab === 'money' && (
+        <div className="grid-2">
+          <section className="panel">
+            <div className="panel-title">Invoices</div>
+            <Table rows={x.invoices} empty="No invoices. Start billing to send the first one." cols={[
+              { label: 'Invoice', value: (i) => <><strong>{i.invoice_number}</strong><div className="muted small">{dateOf(i.period_start)} – {dateOf(i.period_end)}</div></> },
+              { label: 'Due', value: (i) => dateOf(i.due_at) },
+              { label: 'Amount', value: (i) => rs(i.amount), num: true },
+              { label: 'Status', value: (i) => <span className={`pill ${i.status === 'paid' ? 'good' : i.status === 'overdue' ? 'bad' : i.status === 'void' ? '' : 'warn'}`}>{i.status === 'void' ? 'not owed' : i.status}</span> },
+            ]} />
+          </section>
+          <section className="panel">
+            <div className="panel-title">Payments</div>
+            <Table rows={x.payments} empty="No payments yet." cols={[
+              { label: 'When', value: (m) => timeOf(m.submitted_at) },
+              { label: 'How', value: (m) => <>{m.method}<div className="muted small">{m.reference}</div></> },
+              { label: 'Amount', value: (m) => rs(m.amount), num: true },
+              { label: 'Status', value: (m) => (m.status === 'pending' ? (
+                <div className="row-actions">
+                  <button type="button" className="btn small-btn primary" onClick={() => void act(() => call('review_payment', m.id, true, null))}>Money received</button>
+                  <button type="button" className="btn small-btn" onClick={() => void act(() => call('review_payment', m.id, false, 'Payment not found'))}>Not found</button>
+                </div>) : <span className={`pill ${m.status === 'verified' ? 'good' : 'bad'}`}>{m.status}</span>) },
+            ]} />
+          </section>
+        </div>
+      )}
+
+      {tab === 'pcs' && (
+        <section className="panel">
           <Table rows={x.installs} empty="Not installed yet (no check-in with this key)." cols={[
             { label: 'PC', value: (i) => <><strong>{i.machine ?? 'PC'}</strong><div className="muted small">v{i.app_version ?? '?'} · since {dateOf(i.first_seen_at)}</div></> },
             { label: 'Last check-in', value: (i) => ago(i.last_checkin_at) },
@@ -229,36 +354,33 @@ function PharmacyDetail(props: { id: string; onBack: () => void }) {
                 onClick={() => void act(() => call('block_install', i.id, !i.blocked_at, i.blocked_at ? null : 'Blocked from HQ'))}>{i.blocked_at ? 'Unblock' : 'Block'}</button> },
           ]} />
         </section>
+      )}
+
+      {tab === 'history' && (
         <section className="panel">
-          <div className="panel-title">Features and limits for this pharmacy</div>
-          <ul className="attention">
-            {x.features.filter((f) => f.code !== 'tax_integration').map((f) => (
-              <li key={f.code}>
-                <label className="check">
-                  <input type="checkbox" checked={f.enabled} onChange={(e) => void act(() => call('set_tenant_feature', p.id, f.code, e.target.checked, f.limit, 'Changed in HQ', null))} />
-                  {f.name}{f.override && <span className="pill warn">custom</span>}
-                </label>
-                {f.code.startsWith('max_') && (
-                  <input className="threshold" inputMode="numeric" placeholder="no limit" defaultValue={f.limit ?? ''} aria-label={`${f.name} limit`}
-                         onBlur={(e) => { const v = e.target.value.trim() === '' ? null : Number(e.target.value); if (v !== f.limit) void act(() => call('set_tenant_feature', p.id, f.code, true, v, 'Limit changed in HQ', null)); }} />
-                )}
-              </li>
-            ))}
-          </ul>
+          <Table rows={x.log} empty="Nothing yet." cols={[
+            { label: 'When', value: (l) => timeOf(l.occurred_at) },
+            { label: 'What', value: (l) => l.action.replace(/_/g, ' ') },
+            { label: 'Details', value: (l) => <span className="muted small">{Object.entries(l.details ?? {}).filter(([k]) => k !== 'name').map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join(' · ')}</span> },
+          ]} />
         </section>
-      </div>
-      <section className="panel">
-        <div className="panel-title">History</div>
-        <Table rows={x.log} empty="Nothing yet." cols={[
-          { label: 'When', value: (l) => timeOf(l.occurred_at) },
-          { label: 'What', value: (l) => l.action.replace(/_/g, ' ') },
-          { label: 'Details', value: (l) => <span className="muted small">{Object.entries(l.details ?? {}).filter(([k]) => k !== 'name').map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`).join(' · ')}</span> },
-        ]} />
+      )}
+
+      <section className="panel danger-zone">
+        <div><strong>Danger zone</strong><div className="muted small">Stop or remove this pharmacy.</div></div>
+        <div className="row-actions">
+          <button type="button" className="btn" onClick={() => setModal('status')}>Change status</button>
+          <button type="button" className="btn danger-outline" onClick={() => setModal('delete')}>Delete pharmacy</button>
+        </div>
       </section>
+
+      {modal === 'edit' && <EditPharmacyModal p={p} onClose={() => setModal(null)} onDone={done} />}
+      {modal === 'plan' && <PlanModal id={p.id} current={x.plan} billed={!!x.subscription} plans={plans.data} onClose={() => setModal(null)} onDone={done} />}
+      {modal === 'trial' && <TrialModal id={p.id} until={p.status === 'trial' ? p.trial_ends_at : null} onClose={() => setModal(null)} onDone={done} />}
       {modal === 'delete' && <DeleteModal id={p.id} name={p.name} status={p.status} onClose={() => setModal(null)}
         onCancelFirst={() => setModal('status')} onDone={props.onBack} />}
-      {modal === 'status' && <StatusModal id={p.id} current={p.status} onClose={() => setModal(null)} onDone={() => { setModal(null); d.reload(); }} />}
-      {modal === 'billing' && <BillingModal id={p.id} plan={x.plan} onClose={() => setModal(null)} onDone={() => { setModal(null); d.reload(); }} />}
+      {modal === 'status' && <StatusModal id={p.id} current={p.status} onClose={() => setModal(null)} onDone={done} />}
+      {modal === 'billing' && <BillingModal id={p.id} plan={x.plan} sub={x.subscription} onClose={() => setModal(null)} onDone={done} />}
       {modal === 'key' && (
         <Modal title="New licence key" onClose={() => { setModal(null); setNewKey(null); }}>
           {newKey ? <KeyBox pharmacy={p.name} licenceKey={newKey} phone={p.owner_phone} /> : (
@@ -271,6 +393,80 @@ function PharmacyDetail(props: { id: string; onBack: () => void }) {
         </Modal>
       )}
     </>
+  );
+}
+
+function EditPharmacyModal(props: { p: Detail['pharmacy']; onClose: () => void; onDone: () => void }) {
+  const p = props.p;
+  const [f, setF] = useState({ name: p.name, owner_name: p.owner_name ?? '', owner_phone: p.owner_phone ?? '',
+    owner_email: p.owner_email?.endsWith('@medflow.local') ? '' : (p.owner_email ?? ''), city: p.city ?? '', offline_days: String(p.offline_licence_days) });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  const { busy, error, submit } = useSubmit(() => call('update_pharmacy', p.id, { ...f, offline_days: Number(f.offline_days) || 15 }), props.onDone);
+  return (
+    <Modal title="Edit pharmacy" onClose={props.onClose}>
+      <form className="stack" onSubmit={submit}>
+        <label className="field"><span>Pharmacy name *</span><input autoFocus required value={f.name} onChange={set('name')} /></label>
+        <div className="form-grid">
+          <label className="field"><span>Owner</span><input value={f.owner_name} onChange={set('owner_name')} /></label>
+          <label className="field"><span>Owner's mobile (WhatsApp)</span><input value={f.owner_phone} onChange={set('owner_phone')} inputMode="tel" placeholder="03xx xxxxxxx" /></label>
+        </div>
+        <div className="form-grid">
+          <label className="field"><span>Email</span><input type="email" value={f.owner_email} onChange={set('owner_email')} /></label>
+          <label className="field"><span>City</span><input value={f.city} onChange={set('city')} /></label>
+        </div>
+        <label className="field"><span>Works without internet for (days, 1–60)</span><input inputMode="numeric" value={f.offline_days} onChange={set('offline_days')} /></label>
+        {error && <div className="form-error">{error}</div>}
+        <div className="row-actions"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+function PlanModal(props: { id: string; current: string; billed: boolean; plans: PlansData | null; onClose: () => void; onDone: () => void }) {
+  const [plan, setPlan] = useState(props.current);
+  const [reason, setReason] = useState('');
+  const { busy, error, submit } = useSubmit(() => call('set_plan', props.id, plan, reason), props.onDone);
+  const feats = props.plans?.features ?? [];
+  return (
+    <Modal title="Change plan" onClose={props.onClose} wide>
+      <form className="stack" onSubmit={submit}>
+        <div className="plan-cards">
+          {(props.plans?.plans ?? []).map((pl) => (
+            <button type="button" key={pl.code} className={`plan-card${plan === pl.code ? ' on' : ''}`} onClick={() => setPlan(pl.code)}>
+              <span className="plan-card-head"><strong>{pl.name}</strong>{pl.code === props.current && <span className="pill">now</span>}</span>
+              <span className="plan-card-price">{rs(pl.price_monthly)}<small> / month</small></span>
+              <span className="muted small">{feats.filter((f) => !isLimit(f) && f.code !== 'tax_integration' && pl.features[f.code]?.enabled).map((f) => f.name).join(' · ')}
+                {pl.features.nuskha_ai?.enabled ? ' · Nuskha AI' : ''}</span>
+            </button>
+          ))}
+        </div>
+        <p className="muted small">{props.billed ? 'Their bill stays at the agreed price. To change the price, use Billing.' : 'This does not start billing: a pharmacy on trial stays on trial with the new plan.'} The new plan reaches their PC at its next check-in.</p>
+        <label className="field"><span>Why (kept in the history)</span><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. asked for Nuskha AI" /></label>
+        {error && <div className="form-error">{error}</div>}
+        <div className="row-actions"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button>
+          <button className="btn primary" disabled={busy || plan === props.current}>{busy ? 'Saving…' : 'Move to this plan'}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+function TrialModal(props: { id: string; until: string | null; onClose: () => void; onDone: () => void }) {
+  const base = props.until && Date.parse(props.until) > Date.now() ? Date.parse(props.until) : Date.now();
+  const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const [date, setDate] = useState(iso(base + 14 * 86_400_000));
+  const { busy, error, submit } = useSubmit(() => call('set_trial', props.id, new Date(`${date}T23:59:00`).toISOString(), 'Trial set in HQ'), props.onDone);
+  return (
+    <Modal title={props.until ? 'Extend the free trial' : 'Give a free trial'} onClose={props.onClose}>
+      <form className="stack" onSubmit={submit}>
+        <div className="row-actions">{[7, 14, 30, 60].map((n) => (
+          <button key={n} type="button" className={`chip${date === iso(base + n * 86_400_000) ? ' on' : ''}`} onClick={() => setDate(iso(base + n * 86_400_000))}>+{n} days</button>
+        ))}</div>
+        <label className="field"><span>Free until</span><input type="date" required value={date} min={iso(Date.now() + 86_400_000)} onChange={(e) => setDate(e.target.value)} /></label>
+        <p className="muted small">The pharmacy works fully until then. If it was late or read-only, that is lifted at its next check-in.</p>
+        {error && <div className="form-error">{error}</div>}
+        <div className="row-actions"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save trial'}</button></div>
+      </form>
+    </Modal>
   );
 }
 
@@ -329,27 +525,45 @@ function StatusModal(props: { id: string; current: string; onClose: () => void; 
   );
 }
 
-function BillingModal(props: { id: string; plan: string; onClose: () => void; onDone: () => void }) {
+function BillingModal(props: { id: string; plan: string; sub: Detail['subscription']; onClose: () => void; onDone: () => void }) {
   const plans = useLoad(() => call<PlansData>('plans'), []);
   const [plan, setPlan] = useState(props.plan);
-  const [cycle, setCycle] = useState<'monthly' | 'yearly'>('monthly');
-  const [price, setPrice] = useState('');
+  const [cycle, setCycle] = useState<'monthly' | 'yearly'>(props.sub?.billing_cycle === 'yearly' ? 'yearly' : 'monthly');
+  const [price, setPrice] = useState(props.sub ? String(props.sub.price / 100) : '');
+  const [stopping, setStopping] = useState(false);
   const pl = plans.data?.plans.find((p) => p.code === plan);
   const list = pl ? (cycle === 'yearly' ? pl.price_yearly : pl.price_monthly) : 0;
   const { busy, error, submit } = useSubmit(() => call('start_subscription', props.id, plan, cycle, price.trim() ? toMinor(price) : null), props.onDone);
+  const stop = useSubmit(() => call('stop_billing', props.id, 'Stopped in HQ'), props.onDone);
+  if (stopping) {
+    return (
+      <Modal title="Stop billing?" onClose={props.onClose}>
+        <div className="stack">
+          <p>No more invoices for this pharmacy. Unpaid invoices are no longer owed. The pharmacy keeps its plan and keeps working; change its status if it should stop.</p>
+          {stop.error && <div className="form-error">{stop.error}</div>}
+          <div className="row-actions"><button type="button" className="btn ghost" onClick={() => setStopping(false)}>Back</button>
+            <button type="button" className="btn danger" disabled={stop.busy} onClick={() => void stop.submit()}>Stop billing</button></div>
+        </div>
+      </Modal>
+    );
+  }
   return (
-    <Modal title="Plan and billing" onClose={props.onClose}>
+    <Modal title={props.sub ? 'Billing' : 'Start billing'} onClose={props.onClose}>
       <form className="stack" onSubmit={submit}>
+        {props.sub && <div className="message info">Now: {rs(props.sub.price)} every {props.sub.billing_cycle === 'yearly' ? 'year' : 'month'}, next bill {dateOf(props.sub.current_period_end)}. Saving below starts a new billing period from today.</div>}
         <div className="form-grid">
           <label className="field"><span>Plan</span><select value={plan} onChange={(e) => setPlan(e.target.value)}>
             {(plans.data?.plans ?? []).map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></label>
           <label className="field"><span>Billing</span><select value={cycle} onChange={(e) => setCycle(e.target.value as 'monthly' | 'yearly')}>
             <option value="monthly">Every month</option><option value="yearly">Every year</option></select></label>
         </div>
-        <label className="field"><span>Price for this pharmacy (Rs) — blank = list price {rs(list)}</span><input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+        <label className="field"><span>Price for this pharmacy (Rs). Blank = list price {rs(list)}</span><input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
         <p className="muted small">The first invoice is made now, due in 7 days. Each {cycle === 'yearly' ? 'year' : 'month'} a new one follows. Unpaid after the due date: 7 days' grace, then read-only at closing time.</p>
         {error && <div className="form-error">{error}</div>}
-        <div className="row-actions"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button><button className="btn primary" disabled={busy}>Start billing</button></div>
+        <div className="row-actions">
+          {props.sub && <button type="button" className="btn danger-outline push-left" onClick={() => setStopping(true)}>Stop billing</button>}
+          <button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button>
+          <button className="btn primary" disabled={busy}>{props.sub ? 'Save and bill from today' : 'Start billing'}</button></div>
       </form>
     </Modal>
   );
@@ -396,24 +610,43 @@ export function Payments(props: { go: Go }) {
 // ---- Plans --------------------------------------------------------------------------------------
 export function Plans() {
   const data = useLoad(() => call<PlansData>('plans'), []);
+  const list = useLoad(() => call<PharmacyRow[]>('pharmacies'), []);
   const [edit, setEdit] = useState<Plan | null>(null);
+  const feats = data.data?.features ?? [];
+  const count = (code: string) => (list.data ?? []).filter((p) => p.plan === code && p.status !== 'cancelled').length;
+  const blank: Plan = { id: '', code: '', name: '', price_monthly: 0, price_yearly: 0, trial_days: 14, is_public: true,
+    sort_order: (data.data?.plans.length ?? 0) * 10 + 10, features: {} };
   return (
     <>
-      <PageHead title="Plans & prices" sub="What each plan costs and includes. Changes reach every pharmacy on the plan at its next check-in." />
-      <Table rows={data.data?.plans ?? null} error={data.error} onRow={setEdit} cols={[
-        { label: 'Plan', value: (p) => <strong>{p.name}</strong> },
-        { label: 'Monthly', value: (p) => rs(p.price_monthly), num: true },
-        { label: 'Yearly', value: (p) => rs(p.price_yearly), num: true },
-        { label: 'Trial', value: (p) => `${p.trial_days} days` },
-        { label: 'Branches / counters / staff', value: (p) => ['max_branches', 'max_counters', 'max_staff'].map((k) => p.features[k]?.limit ?? '∞').join(' / ') },
-        { label: 'Includes', value: (p) => <span className="muted small">{(data.data?.features ?? []).filter((f) => !isLimit(f) && f.code !== 'tax_integration' && p.features[f.code]?.enabled).map((f) => f.name).join(', ')}</span> },
-      ]} />
-      {edit && data.data && <PlanEditor plan={edit} features={data.data.features} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); data.reload(); }} />}
+      <PageHead title="Plans & prices" sub="What each plan costs and includes. Changes reach every pharmacy on the plan at its next check-in.">
+        <button type="button" className="btn primary" onClick={() => setEdit(blank)}>+ New plan</button>
+      </PageHead>
+      {data.error && <div className="form-error">{data.error}</div>}
+      {!data.data && !data.error && <div className="loading-row"><span className="spinner small" /></div>}
+      <div className="plan-grid">
+        {(data.data?.plans ?? []).map((p) => {
+          const n = count(p.code);
+          return (
+            <button type="button" key={p.code} className="plan-card big" onClick={() => setEdit(p)}>
+              <span className="plan-card-head"><strong>{p.name}</strong><span className="pill">{n} {n === 1 ? 'pharmacy' : 'pharmacies'}</span></span>
+              <span className="plan-card-price">{rs(p.price_monthly)}<small> / month</small></span>
+              <span className="muted small">{rs(p.price_yearly)} / year · {p.trial_days}-day trial</span>
+              <span className="muted small">Branches {p.features.max_branches?.limit ?? '∞'} · counters {p.features.max_counters?.limit ?? '∞'} · staff {p.features.max_staff?.limit ?? '∞'}</span>
+              <span className="plan-feats">{feats.filter((f) => !isLimit(f) && f.code !== 'tax_integration' && p.features[f.code]?.enabled).map((f) => <span key={f.code} className="pill">{f.name}</span>)}
+                {p.features.nuskha_ai?.enabled && <span className="pill good">Nuskha AI{p.features.nuskha_ai.limit ? ` (${p.features.nuskha_ai.limit}/month)` : ' (no limit)'}</span>}</span>
+              <span className="link-btn">Edit plan →</span>
+            </button>
+          );
+        })}
+      </div>
+      {edit && data.data && <PlanEditor plan={edit} features={data.data.features} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); data.reload(); list.reload(); }} />}
     </>
   );
 }
 
 function PlanEditor(props: { plan: Plan; features: Feature[]; onClose: () => void; onSaved: () => void }) {
+  const isNew = !props.plan.code;
+  const [code, setCode] = useState(props.plan.code);
   const [f, setF] = useState({ name: props.plan.name, monthly: String(props.plan.price_monthly / 100), yearly: String(props.plan.price_yearly / 100), trial: String(props.plan.trial_days) });
   const [feat, setFeat] = useState<Record<string, { enabled: boolean; limit: number | null }>>(() => {
     const o: Record<string, { enabled: boolean; limit: number | null }> = {};
@@ -421,13 +654,14 @@ function PlanEditor(props: { plan: Plan; features: Feature[]; onClose: () => voi
     return o;
   });
   const { busy, error, submit } = useSubmit(() => call('save_plan', {
-    code: props.plan.code, name: f.name, price_monthly: toMinor(f.monthly) ?? 0, price_yearly: toMinor(f.yearly) ?? 0, trial_days: Number(f.trial) || 0,
+    code: isNew ? (code || f.name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') : props.plan.code, name: f.name, price_monthly: toMinor(f.monthly) ?? 0, price_yearly: toMinor(f.yearly) ?? 0, trial_days: Number(f.trial) || 0,
     is_public: props.plan.is_public, sort_order: props.plan.sort_order, features: feat }), props.onSaved);
   return (
-    <Modal title={`Plan: ${props.plan.name}`} onClose={props.onClose} wide>
+    <Modal title={isNew ? 'New plan' : `Plan: ${props.plan.name}`} onClose={props.onClose} wide>
       <form className="stack" onSubmit={submit}>
         <div className="form-grid">
-          <label className="field"><span>Name</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+          <label className="field"><span>Name *</span><input required autoFocus={isNew} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+          {isNew && <label className="field"><span>Short code (blank = from the name)</span><input value={code} onChange={(e) => setCode(e.target.value)} placeholder="e.g. premium" /></label>}
           <label className="field"><span>Free trial days</span><input inputMode="numeric" value={f.trial} onChange={(e) => setF({ ...f, trial: e.target.value })} /></label>
           <label className="field"><span>Price per month (Rs)</span><input inputMode="decimal" value={f.monthly} onChange={(e) => setF({ ...f, monthly: e.target.value })} /></label>
           <label className="field"><span>Price per year (Rs)</span><input inputMode="decimal" value={f.yearly} onChange={(e) => setF({ ...f, yearly: e.target.value })} /></label>

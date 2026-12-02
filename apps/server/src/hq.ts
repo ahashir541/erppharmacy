@@ -15,7 +15,7 @@ import { backupNow, scheduleBackups } from './backup.ts';
 import { ApiError, asPrincipal, callFunction, openDatabase, type Claims } from './db.ts';
 import { claimPort, clientAddress, isLocal, readJson, send, serveStatic } from './http.ts';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const home = path.basename(here) === 'dist' ? path.dirname(here) : here;
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] ?? null : null; };

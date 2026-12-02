@@ -21,3 +21,50 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .help-steps > summary::after { content: '▾'; margin-inline-start: 6px; transition: transform .2s; }
 .help-steps:not([open]) > summary::after { transform: rotate(-90deg); }
 .help-steps[open] > summary { margin-bottom: var(--space-2); }
+
+/* ---- Pharmacy page (HQ 0.2) ---- */
+.back-link { align-self: flex-start; font-size: var(--text-sm); }
+.title-with-pill { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.title-with-pill .pill { font-size: var(--text-sm); }
+.panel-title { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.panel-link { font-size: var(--text-sm); text-transform: none; letter-spacing: 0; }
+.facts { grid-template-columns: 170px minmax(0, 1fr); align-items: center; }
+.row-actions.inline { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.row-actions.wrap { flex-wrap: wrap; justify-content: flex-start; }
+.btn.wa-mini { color: #128c4a; border-color: color-mix(in srgb, #25d366 45%, var(--color-border)); }
+.btn.wa-mini:hover { background: color-mix(in srgb, #25d366 12%, transparent); }
+.push-left { margin-inline-end: auto; }
+
+.feature-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 var(--space-4); }
+.feature-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 8px 0; border-bottom: 1px solid var(--color-border); min-height: 46px; }
+.feature-side { display: inline-flex; align-items: center; gap: 8px; }
+.feature-side .threshold { width: 96px; }
+
+.danger-zone { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;
+  border-color: color-mix(in srgb, var(--color-danger) 30%, var(--color-border)); }
+
+/* ---- Lists ---- */
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { text-transform: none; display: inline-flex; align-items: center; gap: 6px; }
+.chip-count { background: var(--color-surface-2); border-radius: 999px; padding: 0 7px; font-size: var(--text-xs); font-weight: 600; color: var(--color-text-2); }
+.chip.on .chip-count { background: var(--color-surface); color: var(--color-brand); }
+.filters select { min-width: 160px; }
+
+/* ---- Plans ---- */
+.plan-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-3); }
+.plan-card { display: flex; flex-direction: column; gap: 6px; text-align: start; padding: var(--space-4); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); background: var(--color-surface); cursor: pointer; font: inherit; color: inherit; box-shadow: var(--shadow-1);
+  transition: border-color .15s, box-shadow .15s, transform .15s; }
+.plan-card:hover { border-color: var(--color-brand); transform: translateY(-1px); }
+.plan-card.on { border: 2px solid var(--color-brand); background: var(--color-brand-soft); }
+.plan-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--text-lg); }
+.plan-card-price { font-size: var(--text-2xl); font-weight: 700; }
+.plan-card-price small { font-size: var(--text-sm); font-weight: 400; color: var(--color-text-muted); }
+.plan-feats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.plan-card.big .link-btn { margin-top: auto; padding-top: 8px; }
+
+@media (max-width: 720px) {
+  .facts { grid-template-columns: 1fr; }
+  .page-actions { width: 100%; }
+}

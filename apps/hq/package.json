@@ -1,6 +1,6 @@
 {
   "name": "@medflow/hq",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "MedFlow HQ console: the platform owner's screens for pharmacies, plans, licences and billing.",

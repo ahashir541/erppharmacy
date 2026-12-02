@@ -95,7 +95,8 @@ export function settle(cart: CartState, grandTotal: number): Settlement {
   if (cart.method === 'cash') {
     return settlePayments(grandTotal, [{ method: 'cash', tendered: cart.cashReceived ?? (cart.customer ? 0 : grandTotal) }]);
   }
-  return settlePayments(grandTotal, [{ method: cart.method, amount: grandTotal }]);
+  const paid = cart.cashReceived === null ? grandTotal : Math.max(0, Math.min(grandTotal, cart.cashReceived));
+  return settlePayments(grandTotal, [{ method: cart.method, amount: paid }]);
 }
 
 /** The bill as public.post_sale takes it (one line per batch). */

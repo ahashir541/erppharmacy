@@ -5,6 +5,7 @@ import { errorText, getSignInOptions, googleSignIn, hqStatus, hqToken, saveSignI
 import { Announcements, Overview, Payments, Pharmacies, Plans, Updates } from './pages.tsx';
 import { hideSplash } from '../../pos/src/splash.ts';
 import { NavIcon } from '../../pos/src/office/icons.tsx';
+import { SizeControl } from '../../pos/src/office/SizeControl.tsx';
 
 const NAV = [
   { key: 'overview', label: 'Overview', icon: 'dashboard' },
@@ -63,6 +64,7 @@ export function App() {
         </nav>
         <div className="sidebar-foot">
           <div className="who-block"><strong>Platform owner</strong><span className="muted small" title="The version of Nuskha HQ running on this computer">Nuskha HQ v{status.version}</span></div>
+          <SizeControl />
           <button type="button" className="link-btn" onClick={async () => { await signOut(); setSignedIn(false); }}>Sign out</button>
         </div>
       </aside>

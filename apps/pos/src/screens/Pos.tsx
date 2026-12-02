@@ -9,6 +9,7 @@ import { ReturnDialog } from './ReturnDialog.tsx';
 import { CloseShift } from './Shift.tsx';
 import { AiButtons, AiReview, type AiPick } from './AiTools.tsx';
 
+const ONLINE: PaymentMethod[] = ['jazzcash', 'easypaisa', 'bank_transfer'];
 const METHODS: Array<{ id: PaymentMethod; key: 'sale.cash' | 'sale.card' | 'sale.jazzcash' | 'sale.easypaisa' | 'pos.bank_transfer' }> = [
   { id: 'cash', key: 'sale.cash' }, { id: 'bank_transfer', key: 'pos.bank_transfer' }, { id: 'easypaisa', key: 'sale.easypaisa' },
   { id: 'jazzcash', key: 'sale.jazzcash' }, { id: 'card', key: 'sale.card' },
@@ -64,6 +65,9 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
   const [billDiscountText, setBillDiscountText] = useState('');
   const [cashText, setCashText] = useState('');
   const [discMode, setDiscMode] = useState<'rs' | 'pct'>('rs');
+  const [heldCount, setHeldCount] = useState(0);
+  const refreshHeld = () => { backend.heldBills().then((b) => setHeldCount(b.length)).catch(() => {}); };
+  useEffect(refreshHeld, []);
   const [toast, setToast] = useState<Toast | null>(null);
   const [flashKey, setFlashKey] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
@@ -258,6 +262,7 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
     try {
       await backend.holdBill(uuid(), label, held, session.sessionId);
       resetSale();
+      refreshHeld();
       say(`${t('sale.hold')}: ${label}`, 'info');
     } catch (err) { say(errorText(err)); }
   };
@@ -276,6 +281,7 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
       }
       await backend.resumeBill(bill, session.sessionId);
       resetSale();
+      refreshHeld();
       setCart({ ...emptyCart(), lines, billDiscount: held.billDiscount, customer: held.customer, note: held.note });
       setBillDiscountText(held.billDiscount ? String(held.billDiscount / 100) : '');
       setDialog(null);
@@ -320,7 +326,8 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
         }
       } else if (e.ctrlKey && (k === 'm' || k === 'M')) {
         handled();
-        setCart((c) => ({ ...c, method: METHODS[(METHODS.findIndex((m) => m.id === c.method) + 1) % METHODS.length]!.id }));
+        setCart((c) => ({ ...c, method: c.method === 'cash' ? 'card' : c.method === 'card' ? 'jazzcash' : 'cash', cashReceived: null }));
+        setCashText('');
       } else if (e.ctrlKey && k === 'Delete') { handled(); if (line) removeLine(selected); }
       else if ((k === 'ArrowDown' || k === 'ArrowUp') && document.activeElement !== searchRef.current && document.activeElement !== custRef.current) {
         if (!cart.lines.length) return;
@@ -341,147 +348,98 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
 
   const unitLabel = (u: { unit_name: string; unit_name_ur: string | null }) => (lang === 'ur' && u.unit_name_ur ? u.unit_name_ur : u.unit_name);
 
+  const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  const TILE = ['#ecebf8:#1a1446', '#fdf3dc:#8a5a00', '#e6f1fb:#1d4f91', '#e7f6ec:#15803d', '#fde8e7:#b42318'];
+  const tileOf = (name: string) => { const [bg, fg] = TILE[(name.charCodeAt(0) + name.length) % TILE.length]!.split(':'); return { background: bg, color: fg }; };
+  const shiftTitle = `${t('pos.shift_by', { name: ctx.open_shift?.opened_by_name ?? '' })} · ${new Date(ctx.open_shift!.opened_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  const itemCount = cart.lines.reduce((s, l) => s + l.qty, 0);
+  const Ico = (props: { d: string }) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={props.d} /></svg>;
+
   return (
-    <div className="pos">
-      <header className="topbar">
+    <div className="pos posb">
+      {/* Design B: a white menu card, the bill in the middle, and the total + pay bar at the bottom. */}
+      <aside className="pos-side" aria-label="Counter menu">
         {props.onBackOffice
-          ? <button type="button" className="brand brand-home" title="Dashboard" onClick={props.onBackOffice}><span className="brand-mark">N</span> Nuskha</button>
-          : <div className="brand"><span className="brand-mark">N</span> Nuskha</div>}
-        <div className="topbar-place">{ctx.pharmacy} · {ctx.branch.name} · {ctx.device.name}</div>
-        <div className="topbar-right">
-          {isDemo(ctx) ? <span className="sync-pill practice" title={t('pos.demo')}>● {t('pos.practice')}</span>
-            : <span className="sync-pill">● {t('sync.synced')}</span>}
-          {props.onBackOffice && <button type="button" className="link-btn" onClick={props.onBackOffice}>Back office</button>}
-          <button type="button" className="link-btn" onClick={props.onToggleLang}>{t('pos.language')}</button>
-          <span className="topbar-sep" aria-hidden />
-          <span className="who"><span className="who-avatar" aria-hidden>{session.staff.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>{session.staff.name}</span>
-          <button type="button" className="btn small-btn lock-btn" onClick={props.onSignOut} title="Lock this counter (your shift stays open)">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>{t('pos.lock')}</button>
-          <button type="button" className="btn small-btn shift-btn" onClick={() => setDialog({ kind: 'close_shift' })} title="Count the cash and end this shift">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M12 2v10" /><path d="M18.4 6.6a9 9 0 1 1-12.8 0" /></svg>{t('pos.close_shift')}</button>
+          ? <button type="button" className="pos-brand brand-home" title="Dashboard" onClick={props.onBackOffice}><span className="brand-mark">N</span><span>Nuskha</span></button>
+          : <div className="pos-brand"><span className="brand-mark">N</span><span>Nuskha</span></div>}
+        <div className="pos-place" title={`${ctx.pharmacy} · ${ctx.branch.name}`}>{ctx.branch.name} · {ctx.device.name}</div>
+        <nav className="pos-nav">
+          <div className="pos-nav-label">Counter</div>
+          <button type="button" className="pos-nav-item on" onClick={focusSearch}><Ico d="M3 5h18v14H3zM7 9h10M7 13h6" /><span>New sale</span></button>
+          <button type="button" className="pos-nav-item" onClick={() => void showHeld()}><Ico d="M6 3h12v18H6zM9 7h6M9 11h6" /><span>{t('pos.held').replace(/\s*\(F9\)/, '')}</span>
+            {heldCount > 0 ? <span className="pos-badge">{heldCount}</span> : <kbd>F9</kbd>}</button>
+          <button type="button" className="pos-nav-item" onClick={() => setDialog({ kind: 'return' })}><Ico d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /><span>{t('sale.return')}</span><kbd>F11</kbd></button>
+          <button type="button" className="pos-nav-item" onClick={() => setDialog({ kind: 'keys' })}><Ico d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10" /><span>{t('pos.keys')}</span><kbd>?</kbd></button>
+          <div className="pos-nav-label">Shop</div>
+          {props.onBackOffice && <button type="button" className="pos-nav-item" onClick={props.onBackOffice}><Ico d="M4 20V10M10 20V4M16 20v-7M22 20H2" /><span>Back office</span></button>}
+          <button type="button" className="pos-nav-item" onClick={props.onToggleLang}><Ico d="M4 5h8M8 3v2M5 9c1.5 3 4 5 7 6M11 5c-1 4-3.5 7-7 9M13 21l4-10 4 10M14.5 18h5" /><span>{t('pos.language')}</span></button>
+          <button type="button" className="pos-nav-item danger" onClick={() => setDialog({ kind: 'close_shift' })} title="Count the cash and end this shift"><Ico d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0" /><span>{t('pos.close_shift')}</span></button>
+        </nav>
+        <div className="pos-me" title={shiftTitle}>
+          <span className="pos-me-avatar" aria-hidden>{initials(session.staff.name)}</span>
+          <span className="pos-me-text"><strong>{session.staff.name}</strong><span>{isDemo(ctx) ? t('pos.practice') : t('sync.synced')}</span></span>
+          <span className={`pos-dot${isDemo(ctx) ? ' practice' : ''}`} aria-hidden />
+          <button type="button" className="pos-lock" onClick={props.onSignOut} title="Lock this counter (your shift stays open)" aria-label={t('pos.lock')}>
+            <Ico d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4" /></button>
         </div>
-      </header>
+      </aside>
 
-      <div className="shift-bar">
-        <span>{t('pos.shift_by', { name: ctx.open_shift?.opened_by_name ?? '' })} · {new Date(ctx.open_shift!.opened_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-        {isDemo(ctx) && <span className="muted">{t('pos.demo')}</span>}
-      </div>
-
-      <main className="pos-main">
-        <section className="bill-area">
-          <div className="search-wrap">
-            <span className="search-icon" aria-hidden>⌕</span>
-            <input
-              ref={searchRef}
-              className="search"
-              value={query}
-              placeholder={t('pos.search_placeholder')}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(results.length - 1, a + 1)); }
-                if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
-                if (e.key === 'Enter' && results[active]) { e.preventDefault(); void addProduct(results[active]!, results[active]!.barcode_unit_id); }
-              }}
-              aria-label={t('pos.search_placeholder')}
-            />
-            <AiButtons backend={backend} say={(m) => say(m)} onLines={(ai, lines, note) => setDialog({ kind: 'ai', ai, lines, note })} />
-            {query.trim() && (results.length > 0 || searched === query.trim()) && (
-              <ul className="results" role="listbox">
-                {results.length === 0 && <li className="no-results">{t('pos.no_results', { q: query })}</li>}
-                {results.map((p, i) => (
-                  <li key={p.product_id} role="option" aria-selected={i === active} className={i === active ? 'active' : ''}
-                      onMouseEnter={() => setActive(i)} onMouseDown={(e) => { e.preventDefault(); void addProduct(p, p.barcode_unit_id); }}>
-                    <div className="r-main">
-                      <span className="r-name">{lang === 'ur' && p.name_ur ? p.name_ur : p.name}</span>
-                      {p.rx_required && !p.is_controlled && <span className="tag rx">{t('pos.rx')}</span>}
-                      {p.is_controlled && <span className="tag ctl">{t('pos.controlled')}</span>}
-                      <div className="r-sub">{[p.generic, p.manufacturer, p.rack].filter(Boolean).join(' · ')}</div>
-                    </div>
-                    <div className="r-side">
-                      <span className="r-price">{p.units.map((u) => `${unitLabel(u)} ${rsShort(u.price ?? 0)}`).slice(0, 2).join(' · ')}</span>
-                      <span className={`${p.stock_base > 0 ? 'r-stock' : 'r-stock out'}${expiryTone(p.nearest_expiry)}`}>
-                        {p.stock_base > 0 ? t('pos.in_stock', { n: p.stock_base }) : t('pos.out_of_stock')}
-                        {p.nearest_expiry ? ` · ${t('pos.expires', { date: shortDate(p.nearest_expiry) })}` : ''}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="cart">
-            <div className="cart-head">
-              <span>{t('pos.col_item')}</span><span>{t('pos.col_unit')}</span><span className="num">{t('pos.col_qty')}</span>
-              <span className="num">{t('pos.col_price')}</span><span className="num">{t('pos.col_disc')}</span><span className="num">{t('pos.col_total')}</span><span />
-            </div>
-            {cart.lines.length === 0 && <div className="cart-empty">{t('pos.empty_cart')}</div>}
-            {priced.rows.map((r, i) => {
-              const l = r.line;
-              const first = r.allocations[0];
-              return (
-                <div key={l.key} className={`cart-row${i === selected ? ' selected' : ''}${r.short > 0 ? ' short' : ''}${flashKey === l.key ? ' flash' : ''}`}
-                     onAnimationEnd={() => setFlashKey(null)} onClick={() => setSelected(i)}>
-                  <div className="c-item">
-                    <div className="c-name">{lang === 'ur' && l.product.name_ur ? l.product.name_ur : l.product.name}
-                      {l.product.is_controlled && <span className="tag ctl">{t('pos.controlled')}</span>}
-                      {l.product.rx_required && !l.product.is_controlled && <span className="tag rx">{t('pos.rx')}</span>}
-                    </div>
-                    <div className={`c-sub${first ? expiryTone(first.expiry) : ''}`}>
-                      {first ? t('pos.batch', { batch: first.batchNumber + (r.allocations.length > 1 ? ` +${r.allocations.length - 1}` : ''), date: shortDate(first.expiry) })
-                        : t('pos.out_of_stock')}
-                    </div>
+      <main className="pos-center">
+        <div className="search-wrap posb-search">
+          <span className="search-icon" aria-hidden><Ico d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5" /></span>
+          <input
+            ref={searchRef}
+            className="search"
+            value={query}
+            placeholder={t('pos.search_placeholder')}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(results.length - 1, a + 1)); }
+              if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
+              if (e.key === 'Enter' && results[active]) { e.preventDefault(); void addProduct(results[active]!, results[active]!.barcode_unit_id); }
+            }}
+            aria-label={t('pos.search_placeholder')}
+          />
+          <AiButtons backend={backend} say={(m) => say(m)} onLines={(ai, lines, note) => setDialog({ kind: 'ai', ai, lines, note })} />
+          {query.trim() && (results.length > 0 || searched === query.trim()) && (
+            <ul className="results" role="listbox">
+              {results.length === 0 && <li className="no-results">{t('pos.no_results', { q: query })}</li>}
+              {results.map((p, i) => (
+                <li key={p.product_id} role="option" aria-selected={i === active} className={i === active ? 'active' : ''}
+                    onMouseEnter={() => setActive(i)} onMouseDown={(e) => { e.preventDefault(); void addProduct(p, p.barcode_unit_id); }}>
+                  <div className="r-main">
+                    <span className="r-name">{lang === 'ur' && p.name_ur ? p.name_ur : p.name}</span>
+                    {p.rx_required && !p.is_controlled && <span className="tag rx">{t('pos.rx')}</span>}
+                    {p.is_controlled && <span className="tag ctl">{t('pos.controlled')}</span>}
+                    <div className="r-sub">{[p.generic, p.manufacturer, p.rack].filter(Boolean).join(' · ')}</div>
                   </div>
-                  <select value={l.unitId} onChange={(e) => updateLine(i, { unitId: e.target.value, priceOverride: null })} aria-label={t('pos.col_unit')}>
-                    {l.product.units.map((u) => <option key={u.product_unit_id} value={u.product_unit_id}>{unitLabel(u)}{u.factor > 1 ? ` (${u.factor})` : ''}</option>)}
-                  </select>
-                  <input className="num" inputMode="numeric" value={l.qty} aria-label={t('pos.col_qty')}
-                         ref={(el) => { if (el) rowInputs.current.set(`${l.key}:qty`, el); }}
-                         onChange={(e) => { const q = parseInt(e.target.value.replace(/\D/g, ''), 10); updateLine(i, { qty: Number.isFinite(q) && q > 0 ? q : 1 }); }}
-                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
-                  <input className="num" inputMode="decimal" aria-label={t('pos.col_price')}
-                         ref={(el) => { if (el) rowInputs.current.set(`${l.key}:price`, el); }}
-                         value={l.priceOverride !== null ? String(l.priceOverride / 100) : r.unitPrice !== null ? String(r.unitPrice / 100) : ''}
-                         onChange={(e) => { const v = toPaisa(e.target.value); updateLine(i, { priceOverride: v }); }}
-                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
-                  <input className="num" inputMode="decimal" aria-label={t('pos.col_disc')} value={l.discountPct || ''} placeholder="0"
-                         ref={(el) => { if (el) rowInputs.current.set(`${l.key}:disc`, el); }}
-                         onChange={(e) => { const v = Number(e.target.value); updateLine(i, { discountPct: Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0 }); }}
-                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
-                  <span className="num c-total">{rs(r.total)}</span>
-                  <button type="button" className="icon-btn" aria-label="Remove" onClick={(e) => { e.stopPropagation(); removeLine(i); }}>×</button>
-                </div>
-              );
-            })}
-          </div>
-          {message && <div className={`message ${message.tone}`} role="status">{message.text}</div>}
-          <div className="bill-footer">
-            <button type="button" className="btn ghost" onClick={() => void hold()} disabled={!cart.lines.length}>{t('pos.hold')}</button>
-            <button type="button" className="btn ghost" onClick={() => void showHeld()}>{t('pos.held')}</button>
-            <button type="button" className="btn ghost" onClick={clearBill} disabled={!cart.lines.length}>{t('pos.clear')}</button>
-            <button type="button" className="btn ghost" onClick={() => setDialog({ kind: 'return' })}>{t('sale.return')} (F11)</button>
-            <input className="note" placeholder={t('pos.note')} value={cart.note} onChange={(e) => setCart((c) => ({ ...c, note: e.target.value }))} />
-            <button type="button" className="btn ghost keys-btn" onClick={() => setDialog({ kind: 'keys' })} title={t('pos.keys_title')}><kbd>?</kbd> {t('pos.keys')}</button>
-          </div>
-        </section>
+                  <div className="r-side">
+                    <span className="r-price">{p.units.map((u) => `${unitLabel(u)} ${rsShort(u.price ?? 0)}`).slice(0, 2).join(' · ')}</span>
+                    <span className={`${p.stock_base > 0 ? 'r-stock' : 'r-stock out'}${expiryTone(p.nearest_expiry)}`}>
+                      {p.stock_base > 0 ? t('pos.in_stock', { n: p.stock_base }) : t('pos.out_of_stock')}
+                      {p.nearest_expiry ? ` · ${t('pos.expires', { date: shortDate(p.nearest_expiry) })}` : ''}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
-        <aside className="side">
-          <div className="panel">
-            <div className="panel-title">{t('pos.customer')}</div>
+        <div className="posb-head">
+          <div className="posb-title">Bill <span>· {itemCount} {itemCount === 1 ? 'item' : 'items'}</span></div>
+          <div className="posb-tools">
             {cart.customer ? (
-              <div className="customer-chip">
-                <div>
-                  <div className="c-name">{cart.customer.name}</div>
-                  <div className="muted small">{cart.customer.account_number} · {cart.customer.phone} · {customerStatus(cart.customer)}</div>
-                </div>
-                <button type="button" className="icon-btn" aria-label="Remove customer" onClick={() => setCart((c) => ({ ...c, customer: null }))}>×</button>
-              </div>
+              <span className="cust-chip" title={`${cart.customer.account_number} · ${cart.customer.phone ?? ''} · ${customerStatus(cart.customer)}`}>
+                <span className="cust-avatar" aria-hidden>{initials(cart.customer.name)}</span>{cart.customer.name}
+                <span className="muted small">{customerStatus(cart.customer)}</span>
+                <button type="button" aria-label="Remove customer" onClick={() => setCart((c) => ({ ...c, customer: null }))}>×</button>
+              </span>
             ) : (
-              <div className="search-wrap">
-                <input ref={custRef} className="cust-search" placeholder={t('pos.customer_search')} value={custQuery}
+              <span className="search-wrap cust-wrap">
+                <input ref={custRef} className="cust-search" placeholder={`+ ${t('pos.customer')} (F4)`} value={custQuery} aria-label={t('pos.customer_search')}
                        onChange={(e) => setCustQuery(e.target.value)}
                        onKeyDown={(e) => { if (e.key === 'Enter' && custResults[0]) { setCart((c) => ({ ...c, customer: custResults[0]! })); setCustQuery(''); setCustResults([]); } }} />
-                {!custQuery && <div className="muted small walk-in">{t('pos.walk_in')}</div>}
                 {custResults.length > 0 && (
                   <ul className="results small-results">
                     {custResults.map((c) => (
@@ -492,71 +450,134 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
                     ))}
                   </ul>
                 )}
-              </div>
-            )}
-          </div>
-
-          <div className="panel totals">
-            <div className="line"><span>{t('pos.items')}</span><span>{cart.lines.reduce((s, l) => s + l.qty, 0)}</span></div>
-            <div className="line"><span>{t('pos.subtotal')}</span><span>{rs(priced.bill?.grossTotal ?? 0)}</span></div>
-            {(priced.bill?.discountTotal ?? 0) > 0 && <div className="line"><span>{t('pos.line_discounts')}</span><span>− {rs(priced.bill!.discountTotal)}</span></div>}
-            <div className="line field-inline">
-              <label htmlFor="bill-disc">{t('pos.bill_discount')}</label>
-              <span className="disc-wrap">
-                <span className="seg" role="radiogroup" aria-label={t('pos.disc_mode')}>
-                  {(['rs', 'pct'] as const).map((m) => (
-                    <button key={m} type="button" role="radio" aria-checked={discMode === m} className={discMode === m ? 'on' : ''}
-                            onClick={() => { setDiscMode(m); setBillDiscountText(''); setCart((c) => ({ ...c, billDiscount: 0 })); billDiscRef.current?.focus(); }}>
-                      {m === 'rs' ? 'Rs' : '%'}</button>
-                  ))}
-                </span>
-                <input id="bill-disc" ref={billDiscRef} inputMode="decimal" value={billDiscountText} placeholder="0"
-                       onChange={(e) => { setBillDiscountText(e.target.value); if (discMode === 'rs') setCart((c) => ({ ...c, billDiscount: toPaisa(e.target.value || '0') ?? 0 })); }}
-                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
               </span>
-            </div>
-            {discMode === 'pct' && cart.billDiscount > 0 && <div className="line muted small"><span /><span>− {rs(cart.billDiscount)}</span></div>}
-            {(priced.bill?.rounding ?? 0) !== 0 && <div className="line muted"><span>{t('pos.rounding')}</span><span>{rs(priced.bill!.rounding)}</span></div>}
-            <div className="grand"><span>{t('sale.total')}</span><span>{rs(grand)}</span></div>
+            )}
+            <span className="disc-wrap pill-field" title="Bill discount (F7)">
+              <span className="seg" role="radiogroup" aria-label={t('pos.disc_mode')}>
+                {(['rs', 'pct'] as const).map((m) => (
+                  <button key={m} type="button" role="radio" aria-checked={discMode === m} className={discMode === m ? 'on' : ''}
+                          onClick={() => { setDiscMode(m); setBillDiscountText(''); setCart((c) => ({ ...c, billDiscount: 0 })); billDiscRef.current?.focus(); }}>
+                    {m === 'rs' ? 'Rs' : '%'}</button>
+                ))}
+              </span>
+              <input id="bill-disc" ref={billDiscRef} inputMode="decimal" value={billDiscountText} placeholder="Discount" aria-label={t('pos.bill_discount')}
+                     onChange={(e) => { setBillDiscountText(e.target.value); if (discMode === 'rs') setCart((c) => ({ ...c, billDiscount: toPaisa(e.target.value || '0') ?? 0 })); }}
+                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
+            </span>
+            <button type="button" className="tool-btn" onClick={() => void hold()} disabled={!cart.lines.length} title="Hold this bill (F8)">{t('pos.hold').replace(/\s*\(F8\)/, '')}</button>
+            <button type="button" className="tool-btn" onClick={clearBill} disabled={!cart.lines.length}>{t('pos.clear')}</button>
           </div>
+        </div>
 
-          <div className="panel">
-            <div className="panel-title">{t('pos.payment_method')}</div>
-            <div className="methods" role="radiogroup" aria-label={t('pos.payment_method')}>
-              {METHODS.map((m) => (
-                <button key={m.id} type="button" role="radio" aria-checked={cart.method === m.id} className={`method${cart.method === m.id ? ' on' : ''}`}
-                        onClick={() => setCart((c) => ({ ...c, method: m.id }))}>
-                  <span className="method-tick" aria-hidden>{cart.method === m.id ? '✓' : ''}</span>{t(m.key)}
-                </button>
-              ))}
+        <div className="cart">
+          {cart.lines.length === 0 && (
+            <div className="cart-empty">
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8" /></svg>
+              <span>{t('pos.empty_cart')}</span>
             </div>
-            {cart.method === 'cash' && (
-              <div className="cash-row">
-                <label className="field">
-                  <span>{t('pos.cash_received')}</span>
-                  <span className="cash-input">
-                    <input ref={cashRef} inputMode="decimal" value={cashText} placeholder={cart.customer ? '0' : t('pos.exact_hint')}
-                           onChange={(e) => { setCashText(e.target.value); setCart((c) => ({ ...c, cashReceived: e.target.value.trim() ? toPaisa(e.target.value) : null })); }}
-                           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void complete(); } }} />
-                    <button type="button" className="exact-chip" disabled={!grand}
-                            onClick={() => { const v = String(grand / 100); setCashText(v); setCart((c) => ({ ...c, cashReceived: grand })); cashRef.current?.focus(); }}>{t('pos.exact')}</button>
-                  </span>
-                </label>
-                <div className="change">
-                  <span className="muted small">{t('sale.change')}</span>
-                  <strong>{rs(settlement?.change ?? 0)}</strong>
+          )}
+          {priced.rows.map((r, i) => {
+            const l = r.line;
+            const first = r.allocations[0];
+            const name = lang === 'ur' && l.product.name_ur ? l.product.name_ur : l.product.name;
+            const qtyRef = (el: HTMLInputElement | null) => { if (el) rowInputs.current.set(`${l.key}:qty`, el); };
+            return (
+              <div key={l.key} className={`cart-row${i === selected ? ' selected' : ''}${r.short > 0 ? ' short' : ''}${flashKey === l.key ? ' flash' : ''}`}
+                   onAnimationEnd={() => setFlashKey(null)} onClick={() => setSelected(i)}>
+                <span className="row-tile" style={tileOf(l.product.name)} aria-hidden>{l.product.name.charAt(0).toUpperCase()}</span>
+                <div className="c-item">
+                  <div className="c-name">{name}
+                    {l.discountPct > 0 && <span className="disc-pill">−{l.discountPct}%</span>}
+                    {l.product.is_controlled && <span className="tag ctl">{t('pos.controlled')}</span>}
+                    {l.product.rx_required && !l.product.is_controlled && <span className="tag rx">{t('pos.rx')}</span>}
+                  </div>
+                  <div className="c-meta">
+                    <select value={l.unitId} onChange={(e) => updateLine(i, { unitId: e.target.value, priceOverride: null })} aria-label={t('pos.col_unit')}>
+                      {l.product.units.map((u) => <option key={u.product_unit_id} value={u.product_unit_id}>{unitLabel(u)}{u.factor > 1 ? ` of ${u.factor}` : ''}</option>)}
+                    </select>
+                    <span className={`c-sub${first ? expiryTone(first.expiry) : ''}`}>
+                      {first ? `exp ${shortDate(first.expiry)}` : t('pos.out_of_stock')}
+                    </span>
+                    <label className="mini" title="Price (F5)">Rs
+                      <input className="num" inputMode="decimal" aria-label={t('pos.col_price')}
+                             ref={(el) => { if (el) rowInputs.current.set(`${l.key}:price`, el); }}
+                             value={l.priceOverride !== null ? String(l.priceOverride / 100) : r.unitPrice !== null ? String(r.unitPrice / 100) : ''}
+                             onChange={(e) => { const v = toPaisa(e.target.value); updateLine(i, { priceOverride: v }); }}
+                             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} /></label>
+                    <label className="mini" title="Discount % (F6)">
+                      <input className="num" inputMode="decimal" aria-label={t('pos.col_disc')} value={l.discountPct || ''} placeholder="0"
+                             ref={(el) => { if (el) rowInputs.current.set(`${l.key}:disc`, el); }}
+                             onChange={(e) => { const v = Number(e.target.value); updateLine(i, { discountPct: Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0 }); }}
+                             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />%</label>
+                  </div>
                 </div>
+                <div className="stepper" onClick={(e) => e.stopPropagation()}>
+                  <button type="button" aria-label="One less" onClick={() => updateLine(i, { qty: Math.max(1, l.qty - 1) })}>−</button>
+                  <input inputMode="numeric" value={l.qty} aria-label={t('pos.col_qty')} ref={qtyRef}
+                         onChange={(e) => { const q = parseInt(e.target.value.replace(/\D/g, ''), 10); updateLine(i, { qty: Number.isFinite(q) && q > 0 ? q : 1 }); }}
+                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
+                  <button type="button" className="plus" aria-label="One more" onClick={() => updateLine(i, { qty: l.qty + 1 })}>+</button>
+                </div>
+                <div className="c-money">
+                  <strong className="c-total">{rs(r.total).replace(/\.00$/, '')}</strong>
+                  <span>{r.unitPrice !== null ? `${rs(l.priceOverride ?? r.unitPrice).replace(/\.00$/, '')} each` : ''}</span>
+                </div>
+                <button type="button" className="icon-btn row-x" aria-label="Remove" onClick={(e) => { e.stopPropagation(); removeLine(i); }}>×</button>
               </div>
-            )}
-            {settlement && settlement.udhaar > 0 && (
-              <div className={`khata-note${cart.customer ? '' : ' warn'}`}>{t('pos.on_khata')}: {rs(settlement.udhaar)}{cart.customer ? ` · ${cart.customer.name}` : ` · ${t('sale.udhaar_choose_customer')}`}</div>
-            )}
+            );
+          })}
+        </div>
+        {message && <div className={`message ${message.tone}`} role="status">{message.text}</div>}
+
+        <div className="paybar" aria-label="Total and payment">
+          <div className="pay-total">
+            <span>{t('sale.total')} · {itemCount} {itemCount === 1 ? 'item' : 'items'}{cart.billDiscount > 0 ? ` · −${rs(cart.billDiscount).replace(/\.00$/, '')}` : ''}</span>
+            <strong>{rs(grand).replace(/\.00$/, '')}</strong>
           </div>
-          {/* Always in view at the bottom of the column: no scrolling to finish a sale. */}
+          {/* Three simple ways: cash, the shop's card machine, or online (then: from where, and how much). */}
+          <div className="pay-methods" role="radiogroup" aria-label={t('pos.payment_method')}>
+            {([['cash', 'Cash'], ['card', 'Card'], ['online', 'Online']] as const).map(([k, label]) => {
+              const on = k === 'online' ? ONLINE.includes(cart.method) : cart.method === k;
+              return (
+                <button key={k} type="button" role="radio" aria-checked={on} className={`method${on ? ' on' : ''}`}
+                        onClick={() => { setCashText(''); setCart((c) => ({ ...c, method: k === 'online' ? (ONLINE.includes(c.method) ? c.method : 'jazzcash') : k, cashReceived: null })); }}>
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          {ONLINE.includes(cart.method) && (
+            <div className="pay-online">
+              <span className="pay-online-label">From</span>
+              <div className="pay-sources" role="radiogroup" aria-label="Paid online from">
+                {ONLINE.map((m) => (
+                  <button key={m} type="button" role="radio" aria-checked={cart.method === m} className={`src${cart.method === m ? ' on' : ''}`}
+                          onClick={() => setCart((c) => ({ ...c, method: m }))}>{m === 'jazzcash' ? 'JazzCash' : m === 'easypaisa' ? 'Easypaisa' : 'Bank'}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          <label className="pay-cash">
+            <span>{cart.method === 'cash' ? t('pos.cash_received') : 'Amount paid'}</span>
+            <span className="cash-input">
+              <input ref={cashRef} inputMode="decimal" value={cashText}
+                     placeholder={cart.method === 'cash' ? (cart.customer ? '0' : t('pos.exact_hint')) : 'Blank = full'}
+                     onChange={(e) => { setCashText(e.target.value); setCart((c) => ({ ...c, cashReceived: e.target.value.trim() ? toPaisa(e.target.value) : null })); }}
+                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void complete(); } }} />
+              <button type="button" className="exact-chip" disabled={!grand}
+                      onClick={() => { setCashText(String(grand / 100)); setCart((c) => ({ ...c, cashReceived: grand })); cashRef.current?.focus(); }}>{t('pos.exact')}</button>
+            </span>
+          </label>
+          <div className="pay-change">
+            {settlement && settlement.udhaar > 0
+              ? <><span>{t('pos.on_khata')}</span><strong className={cart.customer ? 'warn' : 'bad'}>{rs(settlement.udhaar).replace(/\.00$/, '')}</strong>
+                  {!cart.customer && <em>{t('sale.udhaar_choose_customer')}</em>}</>
+              : <><span>{t('sale.change')}</span><strong>{rs(settlement?.change ?? 0).replace(/\.00$/, '')}</strong></>}
+          </div>
           <button type="button" className="btn pay pay-sticky" disabled={busy || !cart.lines.length} onClick={() => void complete()}>
-            {busy ? t('pos.saving') : `${t('pos.complete')}`}
+            {busy ? t('pos.saving') : t('pos.complete')}
           </button>
-        </aside>
+        </div>
       </main>
 
       {dialog?.kind === 'approval' && (

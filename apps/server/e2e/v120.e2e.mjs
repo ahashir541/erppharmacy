@@ -88,7 +88,7 @@ try {
 
   // ---- Munshi ----
   await page.getByRole('button', { name: 'Munshi' }).first().click();
-  await page.getByText('Munshi found these regular customers').waitFor();
+  await page.getByText('Regular customers found').waitFor();
   await page.getByPlaceholder(/Munshi se poochhein/).fill('Aaj kitni sale hui?');
   await page.getByRole('button', { name: 'Poochho' }).click();
   check('Munshi answers in the chat', await page.getByText('Aaj 1 bill, sale Rs 38.').waitFor({ timeout: 10_000 }).then(() => true, () => false));

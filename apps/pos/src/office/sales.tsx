@@ -156,7 +156,7 @@ export function Dashboard(props: PageProps) {
   const margin = p.today.margin_bp !== null && p.today.margin_bp !== undefined ? `${(p.today.margin_bp / 100).toFixed(1)}% margin` : 'no sales yet';
   return (
     <>
-      <PageHead title="Dashboard" sub={`${hello} · ${new Date(data.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`} />
+      <PageHead title="Dashboard" showSub sub={`${hello} · ${new Date(data.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`} />
       <div className="dash-grid">
         <div className="kpi-grid">
           <Kpi hero label="Sales today" value={money(p.today.sales).replace(/\.00$/, '')} sub={`${bills(p.today.bills)} · vs yesterday`} icon="pos" bp={p.today.change_bp} onClick={() => props.go('invoices')} />

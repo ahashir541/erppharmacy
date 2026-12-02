@@ -13,6 +13,7 @@ import { WhatsApp } from './whatsapp.tsx';
 import { Expiry, Movements, Products } from './stock.tsx';
 import type { PageProps } from './ui.tsx';
 import { NavIcon } from './icons.tsx';
+import { SizeControl } from './SizeControl.tsx';
 
 const LABEL_UR: Record<string, string> = {"dashboard": "ڈیش بورڈ", "pos": "نئی فروخت", "munshi": "منشی", "invoices": "فروخت اور بل", "customers": "گاہک اور ادھار", "whatsapp": "واٹس ایپ یاد دہانیاں", "shifts": "شفٹیں", "products": "ادویات اور اسٹاک", "expiry": "میعاد", "counts": "اسٹاک گنتی", "movements": "اسٹاک کی آمد و رفت", "suppliers": "سپلائرز", "purchases": "خریداری", "expenses": "اخراجات", "accounts": "حسابات", "reports": "رپورٹس", "approvals": "منظوریاں اور الرٹس", "team": "عملہ", "settings": "ترتیبات"};
 const GROUP_LABEL_UR: Record<string, string> = {"Overview": "جائزہ", "Sales": "فروخت", "Inventory": "اسٹاک", "Purchasing": "خریداری", "Money": "رقم", "Admin": "انتظام"};
@@ -78,7 +79,9 @@ export function Office(props: AppProps & { session: Session; onOpenPos: () => vo
       if (e.key === 'Escape') setKeysHelp(false);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const onGo = (e: Event) => setPage((e as CustomEvent<string>).detail);
+    window.addEventListener('nuskha:go', onGo);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('nuskha:go', onGo); };
   }, []);
 
   const ur = props.lang === 'ur';
@@ -134,6 +137,7 @@ export function Office(props: AppProps & { session: Session; onOpenPos: () => vo
           <button type="button" className="global-search" onClick={() => setPalette(true)}>
             <span aria-hidden>⌕</span> Search or jump to… <kbd>Ctrl K</kbd>
           </button>
+          <SizeControl />
           <button type="button" className="link-btn" onClick={props.onToggleLang}>{props.lang === 'ur' ? 'English' : 'اردو'}</button>
           {!props.viewOnly && <button type="button" className="btn primary new-sale" onClick={props.onOpenPos}><NavIcon name="pos" /> New sale <kbd>F2</kbd></button>}
         </header>

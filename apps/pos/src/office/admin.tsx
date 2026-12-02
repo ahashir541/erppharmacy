@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { toPaisa } from '../util.ts';
 import { isServer, LicencePanel, LocalServerPanel, OwnerViewPanel } from './localserver.tsx';
 import { RolePermissions } from './roles.tsx';
+import { SizeControl } from './SizeControl.tsx';
 import { Modal, money, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type PageProps, Skel } from './ui.tsx';
 import { Info } from './ui.tsx';
 
@@ -205,7 +206,7 @@ export function Settings(props: PageProps) {
     ['counters', 'Counter PCs', 'Other PCs of the shop and their sync', true],
     ['owner', "Owner's laptop", 'See and run the shop from home', local],
     ['alerts', 'Alerts', 'What Nuskha tells you about', true],
-    ['display', 'Display & keys', 'Contrast and keyboard shortcuts', true],
+    ['display', 'Display & keys', 'Screen size, contrast and keyboard shortcuts', true],
   ];
   const shown = SECTIONS.filter((x) => x[3]);
   const [sec, setSec] = useState<Sec>(() => { try { return (sessionStorage.getItem('nuskha.settings.sec') as Sec) || 'pharmacy'; } catch { return 'pharmacy'; } });
@@ -288,6 +289,11 @@ export function Settings(props: PageProps) {
           )}
           {cur[0] === 'display' && (
             <>
+              <section className="panel">
+                <div className="panel-title">Screen size on this PC</div>
+                <p className="muted small" style={{ marginTop: -4 }}>Everything in Nuskha gets smaller or bigger. Keys: Ctrl + bigger, Ctrl − smaller, Ctrl 0 normal.</p>
+                <SizeControl full />
+              </section>
               <section className="panel">
                 <div className="panel-title">Display on this PC</div>
                 <div className="theme-picks" role="radiogroup" aria-label="Theme">

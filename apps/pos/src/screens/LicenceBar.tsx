@@ -40,11 +40,23 @@ export function LicenceBar() {
   // A trial with a valid key is only mentioned in its last 7 days (Settings always shows it).
   const trialDays = lic.trial_ends_at ? Math.ceil((Date.parse(lic.trial_ends_at) - Date.now()) / 86_400_000) : null;
   const quietTrial = lic.state === 'ok' && lic.status === 'trial' && trialDays !== null && trialDays > 7;
-  const show = lic.message && (lic.state !== 'ok' || lic.status !== 'active') && !quietTrial;
+  const snoozed = (() => { try { return Number(localStorage.getItem('nuskha.licence.later') ?? 0) > Date.now(); } catch { return false; } })();
+  const show = lic.message && (lic.state !== 'ok' || lic.status !== 'active') && !quietTrial && (!snoozed || !lic.may_sell);
   if (!show && !news.length) return null;
   return (
     <div className="licence-bar" role="status">
-      {show && <div className={`licence-line ${tone}`}><strong>Nuskha:</strong> {lic.message}</div>}
+      {show && (
+        <div className={`licence-line ${tone}`}><strong>Nuskha:</strong> {lic.message}
+          <button type="button" className="btn small-btn primary" onClick={() => {
+            try { sessionStorage.setItem('nuskha.settings.sec', 'licence'); } catch { /* ignore */ }
+            window.dispatchEvent(new CustomEvent('nuskha:go', { detail: 'settings' }));
+          }}>Enter key</button>
+          {lic.may_sell && <button type="button" className="link-btn" onClick={() => {
+            try { localStorage.setItem('nuskha.licence.later', String(Date.now() + 86_400_000)); } catch { /* ignore */ }
+            setHidden((h) => [...h]);
+          }}>Later</button>}
+        </div>
+      )}
       {news.slice(0, 2).map((a) => (
         <div key={a.id} className={`licence-line ${a.severity === 'info' ? 'info' : 'warn'}`}>
           <strong>{a.title}</strong> {a.body}

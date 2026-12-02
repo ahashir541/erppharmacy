@@ -497,3 +497,57 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .attention-chips li.warn { background: #fff4dc; }
 .attention-chips li.warn strong { color: #8a5a00; }
 @media (prefers-reduced-motion: reduce) { .ring-arc, .wb-bar, .w-bar span { animation: none; } .kpi { transition: none; } }
+
+/* ==== 1.2.3 ==== */
+/* Munshi: a clear header and a welcoming start instead of an empty box */
+.munshi-chat { gap: 14px !important; }
+.munshi-head { display: flex; align-items: center; gap: 12px; }
+.munshi-head .pill { margin-inline-start: auto; }
+.munshi-avatar { width: 40px; height: 40px; border-radius: 14px; background: linear-gradient(135deg, #2a2370, #1a1446); color: #f5a623;
+  display: inline-flex; align-items: center; justify-content: center; flex: none; box-shadow: 0 6px 14px rgba(26, 20, 70, 0.25); }
+.munshi-avatar.big { width: 64px; height: 64px; border-radius: 22px; }
+.munshi-avatar.big .nav-svg { width: 28px; height: 28px; }
+.munshi-msgs.empty { min-height: 0 !important; justify-content: center; }
+.munshi-hello { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 22px 12px 8px; }
+.munshi-hello strong { font-size: 20px; color: var(--color-text); }
+.munshi-hello .muted { max-width: 440px; line-height: 1.5; }
+.munshi-msg { border-radius: 16px !important; }
+.munshi-msg.owner { border-bottom-right-radius: 6px !important; }
+.munshi-msg.munshi { border-bottom-left-radius: 6px !important; }
+.munshi-starters { justify-content: center; }
+.munshi-starters .chip, .chips .chip { text-transform: none; }
+.munshi-starters .chip { background: #f6f5fc; border-color: #e6e4f4; color: var(--color-brand); padding: 8px 14px; transition: background .15s, transform .15s; }
+.munshi-starters .chip:hover:not(:disabled) { background: #ecebf8; transform: translateY(-1px); }
+.munshi-ask input { border-radius: 999px !important; padding-inline: 18px; min-height: 46px; }
+.munshi-ask .btn { border-radius: 999px; min-height: 46px; padding-inline: 22px; }
+
+/* Folded menu: the arrow sits under the logo, never on top of it */
+.office.collapsed .sidebar-head { flex-direction: column; justify-content: center; gap: 8px; padding: 14px 8px; }
+.office.collapsed .collapse-btn { margin: 0; }
+.office.collapsed .sidebar .nav-item { justify-content: center; padding-inline: 0; }
+
+/* Screen size: − 100% + */
+.size-ctl { display: inline-flex; align-items: center; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); overflow: hidden; height: 34px; flex: none; }
+.size-ctl button { border: 0; background: transparent; height: 100%; min-width: 32px; padding: 0 8px; font: 700 14px Inter, system-ui, sans-serif; color: var(--color-text-2); cursor: pointer; }
+.size-ctl button:hover:not(:disabled) { background: var(--color-brand-soft); color: var(--color-brand); }
+.size-ctl button:disabled { opacity: .35; cursor: default; }
+.size-ctl .size-now { font-size: 12px; min-width: 46px; border-inline: 1px solid var(--color-border); }
+.sidebar-foot .size-ctl { height: 30px; }
+.office.collapsed .sidebar-foot .size-ctl { display: none; }
+.size-picks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.size-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 6px; border-radius: 16px; border: 2px solid var(--color-border);
+  background: var(--color-surface); cursor: pointer; font: inherit; color: inherit; }
+.size-pick.on { border-color: var(--color-brand); background: var(--color-brand-soft); }
+.size-aa { font-weight: 800; color: var(--color-brand); height: 22px; display: flex; align-items: flex-end; }
+@media (max-width: 720px) { .size-picks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* The licence note: an action to fix it, and Later */
+.licence-line .btn, .licence-line .link-btn { flex: none; }
+.licence-line .btn { border-radius: 999px; }
+.licence-line { border-radius: 999px !important; padding: 6px 8px 6px 16px !important; box-shadow: 0 10px 26px rgba(19, 32, 46, 0.12); }
+
+/* The office fills its frame at every screen size (zoom-safe: no vh) */
+.office { height: 100% !important; }
+.global-search { min-width: 0; white-space: nowrap; overflow: hidden; }
+.global-search kbd { flex: none; }
+@media (max-width: 1200px) { .global-search kbd { display: none; } }

@@ -25,12 +25,13 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
   return { data, error, reload: () => setN((x) => x + 1) };
 }
 
-export function PageHead(props: { title: string; sub?: string; children?: ReactNode }) {
+export function PageHead(props: { title: string; sub?: string; showSub?: boolean; children?: ReactNode }) {
+  // Less to read: what a page is for sits behind an (i) next to its title, unless the page needs it on show.
   return (
     <div className="page-head">
       <div>
-        <h1>{props.title}</h1>
-        {props.sub && <div className="muted">{props.sub}</div>}
+        <h1 className="page-title">{props.title}{props.sub && !props.showSub && <Info text={props.sub} />}</h1>
+        {props.sub && props.showSub && <div className="muted">{props.sub}</div>}
       </div>
       <div className="page-actions">{props.children}</div>
     </div>

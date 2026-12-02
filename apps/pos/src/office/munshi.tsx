@@ -5,9 +5,10 @@
 //     made regular in one click so their reminders start by themselves.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { errorText } from '../util.ts';
-import { dateOf, PageHead, Table, useLoad, type PageProps } from './ui.tsx';
+import { dateOf, Info, PageHead, Table, useLoad, type PageProps } from './ui.tsx';
 import { messages, sendWa, useWaSettings, WaIcon } from './whatsapp.tsx';
 import { MUNSHI_WHATSAPP, waPhone } from '../wa.ts';
+import { NavIcon } from './icons.tsx';
 import type { MirrorStatus, ServerBackend } from '../backend/server.ts';
 
 interface Msg { role: 'owner' | 'munshi'; text: string }
@@ -60,9 +61,19 @@ function AskMunshi(props: PageProps) {
   };
   return (
     <div className="panel munshi-chat">
-      <div className="panel-title">Ask Munshi <span className="pill">Nuskha AI</span></div>
-      <div className="munshi-msgs">
-        {chat.map((m, i) => <div key={i} className={`munshi-msg ${m.role}`}>{m.text}</div>)}
+      <div className="munshi-head">
+        <span className="munshi-avatar" aria-hidden><NavIcon name="munshi" /></span>
+        <div className="dash-title">Ask Munshi <Info text="Answers from your own shop's numbers. Roman Urdu, Urdu or English." /></div>
+        <span className="pill">Nuskha AI</span>
+      </div>
+      <div className={`munshi-msgs${chat.length === 1 && !busy ? ' empty' : ''}`}>
+        {chat.length === 1 && !busy ? (
+          <div className="munshi-hello">
+            <span className="munshi-avatar big" aria-hidden><NavIcon name="munshi" /></span>
+            <strong>Assalam-o-Alaikum!</strong>
+            <span className="muted">Sale, stock, expiry ya udhaar: kuch bhi poochhein.</span>
+          </div>
+        ) : chat.map((m, i) => <div key={i} className={`munshi-msg ${m.role}`}>{m.text}</div>)}
         {busy && <div className="munshi-msg munshi muted">Munshi hisaab dekh raha hai…</div>}
         <div ref={end} />
       </div>
@@ -127,8 +138,7 @@ function FoundRegulars(props: PageProps) {
   };
   return (
     <div className="panel">
-      <div className="panel-title">Munshi found these regular customers</div>
-      <p className="muted small">They bought the same medicine in 3 or more of the last 6 months. Make it regular and Munshi reminds them every month.</p>
+      <div className="panel-title">Regular customers found <Info text="They bought the same medicine in 3 or more of the last 6 months. Make it regular and Munshi reminds them every month." /></div>
       {msg && <div className="form-error">{msg}</div>}
       <Table rows={list.data} error={list.error} empty="Nothing new yet. Munshi checks your sales every day." cols={[
         { label: 'Customer', value: (s) => <strong>{s.name}</strong> },
@@ -150,9 +160,9 @@ function MunshiOnWhatsApp(props: PageProps) {
     <div className="panel">
       <div className="panel-title">Munshi on your WhatsApp <span className="pill">Nuskha AI</span></div>
       <ol className="small munshi-steps">
-        <li>Settings → <b>Owner's laptop</b> → Turn on (this sends your numbers to Munshi every minute the shop has internet).</li>
+        <li>Settings → <b>Owner's laptop</b> → Turn on</li>
         <li>From your own WhatsApp, send <b>LINK {code ?? 'NSK-…'}</b> to {MUNSHI_WHATSAPP ? <b>+{MUNSHI_WHATSAPP}</b> : "Nuskha's Munshi number"}.</li>
-        <li>Then ask anything, any time: "aaj kitna profit hua?" Send <b>STOP</b> to disconnect.</li>
+        <li>Ask anything. <b>STOP</b> to disconnect.</li>
       </ol>
       {MUNSHI_WHATSAPP && code && (
         <a className="btn small-btn wa-btn" target="_blank" rel="noreferrer" href={`https://wa.me/${MUNSHI_WHATSAPP}?text=${encodeURIComponent(`LINK ${code}`)}`}><WaIcon /> Connect my WhatsApp</a>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { serverStatus, type BackupList, type LicenceStatus, type MirrorStatus, type ServerBackend, type ServerStatus, type UpdateStatus } from '../backend/server.ts';
 import { errorText, rs } from '../util.ts';
-import { Info, Modal, timeOf, type PageProps } from './ui.tsx';
+import { Info, Modal, timeOf, type PageProps, Skel } from './ui.tsx';
 
 export const isServer = (db: PageProps['db']): db is PageProps['db'] & ServerBackend => typeof (db as Partial<ServerBackend>).backups === 'function';
 
@@ -40,15 +40,15 @@ export function LocalServerPanel(props: PageProps & { part?: 'backups' | 'counte
         <>
           <dl className="facts">
             <dt>Add a PC <Info text="On another PC of the shop, open one of these addresses in Chrome or Edge (or install Nuskha there) and link it with your owner PIN. A 100.x address works through Tailscale, from anywhere." /></dt>
-            <dd>{status ? (status.addresses.join(', ') || 'No shop network found') : '…'}</dd>
+            <dd>{status ? (status.addresses.join(', ') || 'No shop network found') : <Skel />}</dd>
           </dl>
         </>
       ) : (<>
       <dl className="facts">
-        <dt>Last backup <Info text="A backup is made every night at 11 pm and kept for 30 days (desktop icon: Nuskha Backups)." /></dt><dd>{last ? `${timeOf(last.at)} · ${(last.size / 1048576).toFixed(1)} MB` : list ? 'None yet' : '…'}</dd>
-        <dt>Backups kept</dt><dd>{list ? `${list.list.length} in ${list.folder}` : '…'}</dd>
-        <dt>Second copy</dt><dd>{list ? (list.copy_to ?? <span className="warn-text">Not set</span>) : '…'}</dd>
-        <dt>Backup key <Info text="Backups are encrypted. Write this key down and keep it safe: you need it to open a backup on another PC. Nuskha HQ keeps a copy too." /></dt><dd>{list?.recovery_key ? <code className="key-code">{list.recovery_key}</code> : '…'}</dd>
+        <dt>Last backup <Info text="A backup is made every night at 11 pm and kept for 30 days (desktop icon: Nuskha Backups)." /></dt><dd>{last ? `${timeOf(last.at)} · ${(last.size / 1048576).toFixed(1)} MB` : list ? 'None yet' : <Skel />}</dd>
+        <dt>Backups kept</dt><dd>{list ? `${list.list.length} in ${list.folder}` : <Skel />}</dd>
+        <dt>Second copy</dt><dd>{list ? (list.copy_to ?? <span className="warn-text">Not set</span>) : <Skel />}</dd>
+        <dt>Backup key <Info text="Backups are encrypted. Write this key down and keep it safe: you need it to open a backup on another PC. Nuskha HQ keeps a copy too." /></dt><dd>{list?.recovery_key ? <code className="key-code">{list.recovery_key}</code> : <Skel />}</dd>
       </dl>
       <label className="field"><span>Second copy (USB or Google Drive folder) <Info text="If this PC is lost, stolen or broken, this copy brings your pharmacy back on a new PC." /></span>
         <input value={copy ?? list?.copy_to ?? ''} placeholder="e.g. E:\Nuskha backups  or  G:\My Drive\Nuskha" onChange={(e) => { setCopy(e.target.value); setSaved(null); }} /></label>

@@ -3,15 +3,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorText, getSignInOptions, googleSignIn, hqStatus, hqToken, saveSignInOptions, setupAdmin, signIn, signOut, type HqStatus, type SignInOptions } from './api.ts';
 import { Announcements, Overview, Payments, Pharmacies, Plans, Updates } from './pages.tsx';
+import { hideSplash } from '../../pos/src/splash.ts';
+import { NavIcon } from '../../pos/src/office/icons.tsx';
 
 const NAV = [
-  { key: 'overview', label: 'Overview', icon: '▦' },
-  { key: 'pharmacies', label: 'Pharmacies', icon: '⌂' },
-  { key: 'payments', label: 'Payments', icon: '₨' },
-  { key: 'plans', label: 'Plans & prices', icon: '☰' },
-  { key: 'announcements', label: 'Announcements', icon: '✉' },
-  { key: 'updates', label: 'Updates', icon: '⟳' },
-  { key: 'signin', label: 'Sign-in & security', icon: '⚿' },
+  { key: 'overview', label: 'Overview', icon: 'dashboard' },
+  { key: 'pharmacies', label: 'Pharmacies', icon: 'store' },
+  { key: 'payments', label: 'Payments', icon: 'expenses' },
+  { key: 'plans', label: 'Plans & prices', icon: 'invoices' },
+  { key: 'announcements', label: 'Announcements', icon: 'megaphone' },
+  { key: 'updates', label: 'Updates', icon: 'refresh' },
+  { key: 'signin', label: 'Sign-in & security', icon: 'key' },
 ] as const;
 type Page = (typeof NAV)[number]['key'];
 
@@ -22,6 +24,23 @@ export function App() {
   const [page, setPage] = useState<Page>('overview');
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => { hqStatus().then(setStatus).catch((e) => setError(errorText(e))); }, []);
+  // The opening animation stays until HQ answered (or said what is wrong).
+  useEffect(() => { if (status || error) hideSplash(); }, [status, error]);
+  // HQ was updated while this window was open: say so, one click to load the new version.
+  const [newer, setNewer] = useState<string | null>(null);
+  useEffect(() => {
+    if (!status) return;
+    const t = window.setInterval(() => { hqStatus().then((s) => { if (s.version !== status.version) setNewer(s.version); }).catch(() => {}); }, 60_000);
+    return () => window.clearInterval(t);
+  }, [status]);
+  // Short confirmations after an action ("Saved"), from anywhere in the console.
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    let t = 0;
+    const on = (e: Event) => { setToast((e as CustomEvent<string>).detail); window.clearTimeout(t); t = window.setTimeout(() => setToast(null), 2600); };
+    window.addEventListener('hq-toast', on);
+    return () => { window.removeEventListener('hq-toast', on); window.clearTimeout(t); };
+  }, []);
 
   if (error) return <div className="boot"><div className="boot-card error">{error}</div></div>;
   if (!status) return <div className="boot"><div className="boot-card"><div className="spinner" /></div></div>;
@@ -37,17 +56,24 @@ export function App() {
           <div className="nav-group">
             {NAV.map((n) => (
               <button key={n.key} type="button" className={`nav-item${page === n.key ? ' on' : ''}`} onClick={() => go(n.key)}>
-                <span className="nav-icon" aria-hidden>{n.icon}</span><span className="nav-label">{n.label}</span>
+                <span className="nav-icon" aria-hidden><NavIcon name={n.icon} /></span><span className="nav-label">{n.label}</span>
               </button>
             ))}
           </div>
         </nav>
         <div className="sidebar-foot">
-          <div className="who-block"><strong>Platform owner</strong><span className="muted small">v{status.version}</span></div>
+          <div className="who-block"><strong>Platform owner</strong><span className="muted small" title="The version of Nuskha HQ running on this computer">Nuskha HQ v{status.version}</span></div>
           <button type="button" className="link-btn" onClick={async () => { await signOut(); setSignedIn(false); }}>Sign out</button>
         </div>
       </aside>
       <div className="office-main">
+        {newer && (
+          <div className="update-banner" role="status">
+            <span>Nuskha HQ was updated to v{newer}.</span>
+            <button type="button" className="btn small-btn primary" onClick={() => window.location.reload()}>Reload now</button>
+          </div>
+        )}
+        {toast && <div className="hq-toast" role="status" aria-live="polite">✓ {toast}</div>}
         <main className="office-content">
           {page === 'overview' && <Overview go={go} />}
           {page === 'pharmacies' && <Pharmacies openId={open} onOpen={(id) => setOpen(id)} />}

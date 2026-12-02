@@ -16,7 +16,7 @@ export function buildWindow(out, { hq = false, icon }) {
   if (!fs.existsSync(csc)) throw new Error(`The C# compiler was not found at ${csc}`);
   const wv = path.join(here, 'windows', 'webview2');
   const exe = path.join(out, hq ? 'Nuskha HQ.exe' : 'Nuskha.exe');
-  execFileSync(csc, ['-nologo', '-target:winexe', '-platform:x64', '-optimize+', ...(hq ? ['-define:HQ'] : []),
+  execFileSync(csc, ['-nologo', '-codepage:65001', '-target:winexe', '-platform:x64', '-optimize+', ...(hq ? ['-define:HQ'] : []),
     `-out:${exe}`, `-win32icon:${icon}`, `-win32manifest:${path.join(here, 'windows', 'desktop', 'app.manifest')}`,
     `-r:${path.join(wv, 'Microsoft.Web.WebView2.Core.dll')}`, `-r:${path.join(wv, 'Microsoft.Web.WebView2.WinForms.dll')}`,
     '-r:System.Windows.Forms.dll', '-r:System.Drawing.dll', path.join(here, 'windows', 'desktop', 'NuskhaWindow.cs')], { stdio: 'pipe' });

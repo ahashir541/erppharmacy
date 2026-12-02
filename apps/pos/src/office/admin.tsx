@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { toPaisa } from '../util.ts';
 import { isServer, LicencePanel, LocalServerPanel, OwnerViewPanel } from './localserver.tsx';
 import { RolePermissions } from './roles.tsx';
-import { Modal, money, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type PageProps } from './ui.tsx';
+import { Modal, money, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type PageProps, Skel } from './ui.tsx';
 import { Info } from './ui.tsx';
 
 // ---- Approvals & alerts ----------------------------------------------------------------------
@@ -27,7 +27,7 @@ export function Approvals(props: PageProps) {
         <button type="button" className="btn" disabled={!unread} onClick={async () => { await props.db.ownerCall('mark_notifications_read', null); notes.reload(); }}>Mark all read</button>
       </PageHead>
       <div className="stats">
-        <Stat label="Waiting for your approval" value={approvals.data?.length ?? '…'} tone={approvals.data?.length ? 'warn' : undefined} />
+        <Stat label="Waiting for your approval" value={approvals.data?.length ?? <Skel />} tone={approvals.data?.length ? 'warn' : undefined} />
         <Stat label="Unread alerts" value={unread} />
       </div>
       <div className="panel-title">Waiting for approval</div>
@@ -180,6 +180,7 @@ export function Settings(props: PageProps) {
   const [width, setWidth] = useState<string | null>(null);
   const [rounding, setRounding] = useState<string | null>(null);
   const [saved, setSaved] = useState('');
+  const [editShop, setEditShop] = useState(false);
   const save = useSubmit(async () => {
     if (footer !== null) await props.db.ownerCall('set_setting', 'pos.receipt_footer', JSON.stringify(footer), null);
     if (width !== null) await props.db.ownerCall('set_setting', 'pos.receipt_width', width, null);
@@ -223,9 +224,10 @@ export function Settings(props: PageProps) {
         </nav>
         <div className="settings-body">
           <header className="settings-head"><h2>{cur[1]}</h2></header>
-          {cur[0] === 'pharmacy' && (
+          {cur[0] === 'pharmacy' && editShop && b && <ShopEditor {...props} b={b} onClose={() => setEditShop(false)} onSaved={() => { setEditShop(false); biz.reload(); }} />}
+          {cur[0] === 'pharmacy' && !editShop && (
             <section className="panel">
-              <div className="panel-title">Business</div>
+              <div className="panel-title">Business {b && <button type="button" className="btn small-btn" onClick={() => setEditShop(true)}>Edit</button>}</div>
               {b ? (
                 <dl className="facts">
                   <dt>Pharmacy</dt><dd><strong>{b.name}</strong></dd><dt>Owner</dt><dd>{[b.owner_name, b.owner_phone].filter(Boolean).join(' · ') || '—'}</dd>
@@ -308,5 +310,35 @@ export function Settings(props: PageProps) {
         </div>
       </div>
     </>
+  );
+}
+
+/** Settings → Pharmacy → Edit: the shop's own details. The name is the licence's (changed by Nuskha). */
+function ShopEditor(props: PageProps & { b: { name: string; owner_name: string; owner_phone: string; city: string; address: string; phone: string | null };
+                                         onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = useState({ owner_name: props.b.owner_name ?? '', owner_phone: props.b.owner_phone ?? '', city: props.b.city ?? '',
+                               address: props.b.address ?? '', phone: props.b.phone ?? '' });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  const save = useSubmit(() => props.db.ownerCall('save_shop_details', props.branchId, f), props.onSaved);
+  return (
+    <section className="panel">
+      <div className="panel-title">Edit business details</div>
+      <form className="stack" onSubmit={save.submit}>
+        <label className="field"><span>Pharmacy name</span><input value={props.b.name} disabled aria-describedby="name-note" /></label>
+        <p id="name-note" className="muted small" style={{ marginTop: -6 }}>The name comes from your Nuskha licence. To change it, contact Nuskha.</p>
+        <div className="form-grid">
+          <label className="field"><span>Owner's name *</span><input required value={f.owner_name} onChange={set('owner_name')} /></label>
+          <label className="field"><span>Owner's mobile *</span><input required inputMode="tel" value={f.owner_phone} onChange={set('owner_phone')} placeholder="0300 1234567" /></label>
+        </div>
+        <label className="field"><span>Shop address (printed on bills)</span><input value={f.address} onChange={set('address')} placeholder="Shop 12, Main Road" /></label>
+        <div className="form-grid">
+          <label className="field"><span>Shop phone (printed on bills)</span><input inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="042-1234567" /></label>
+          <label className="field"><span>City</span><input value={f.city} onChange={set('city')} /></label>
+        </div>
+        {save.error && <div className="form-error">{save.error}</div>}
+        <div className="row-actions"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button>
+          <button className="btn primary" disabled={save.busy}>{save.busy ? 'Saving…' : 'Save'}</button></div>
+      </form>
+    </section>
   );
 }

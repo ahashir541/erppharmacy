@@ -14,6 +14,21 @@ const METHODS: Array<{ id: PaymentMethod; key: 'sale.cash' | 'sale.card' | 'sale
   { id: 'jazzcash', key: 'sale.jazzcash' }, { id: 'card', key: 'sale.card' },
 ];
 
+/** Whole days from today to an expiry date (negative = already expired). */
+const daysTo = (date: string | null | undefined) => {
+  if (!date) return null;
+  const d = new Date(`${String(date).slice(0, 10)}T00:00:00`);
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  return Math.round((d.getTime() - t0.getTime()) / 86_400_000);
+};
+/** Expiry signal: red within 7 days, amber within 30, otherwise plain. */
+const expiryTone = (date: string | null | undefined) => {
+  const n = daysTo(date);
+  return n === null ? '' : n <= 7 ? ' exp-red' : n <= 30 ? ' exp-amber' : '';
+};
+
+interface Toast { id: number; text: string; tone: 'ok' | 'warn'; undo?: (() => void) | undefined }
+
 type Dialog =
   | { kind: 'approval'; permission: string; amount: number | null }
   | { kind: 'prescription' }
@@ -21,6 +36,7 @@ type Dialog =
   | { kind: 'receipt'; data: ReceiptData }
   | { kind: 'close_shift' }
   | { kind: 'return' }
+  | { kind: 'keys' }
   | { kind: 'ai'; ai: 'voice' | 'rx'; lines: AiLine[]; note: string }
   | null;
 
@@ -47,6 +63,10 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
   const [returnSeq, setReturnSeq] = useState(ctx.next_return_seq);
   const [billDiscountText, setBillDiscountText] = useState('');
   const [cashText, setCashText] = useState('');
+  const [discMode, setDiscMode] = useState<'rs' | 'pct'>('rs');
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [flashKey, setFlashKey] = useState<string | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
 
   const searchRef = useRef<HTMLInputElement>(null);
   const custRef = useRef<HTMLInputElement>(null);
@@ -62,6 +82,13 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
   }, [cart, grand]);
 
   const say = (text: string, tone: 'error' | 'info' = 'error') => setMessage({ text, tone });
+  // Feedback that does not get in the way: a short note at the bottom, with Undo where it helps.
+  const notify = (text: string, tone: Toast['tone'] = 'ok', undo?: () => void) => {
+    window.clearTimeout(toastTimer.current);
+    setToast({ id: Date.now(), text, tone, undo });
+    toastTimer.current = window.setTimeout(() => setToast(null), undo ? 7000 : tone === 'warn' ? 6000 : 2200);
+  };
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
   // Focus moves at once (a barcode scanner types faster than a timer fires), and again after React
   // has re-drawn, in case the search box was re-rendered.
   const focusSearch = () => { searchRef.current?.focus(); window.setTimeout(() => searchRef.current?.focus(), 0); };
@@ -96,18 +123,25 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
     const batches = await backend.batches(p.product_id);
     const preferred = unitId ?? p.units.find((u) => u.unit === 'strip')?.product_unit_id
       ?? [...p.units].sort((a, b) => a.factor - b.factor)[0]!.product_unit_id;
+    const key = uuid();
     setCart((c) => {
       const existing = c.lines.findIndex((l) => l.product.product_id === p.product_id && l.unitId === preferred);
       if (existing >= 0) {
         const lines = c.lines.map((l, i) => (i === existing ? { ...l, qty: l.qty + 1, batches } : l));
         setSelected(existing);
+        setFlashKey(c.lines[existing]!.key);
         return { ...c, lines };
       }
       setSelected(c.lines.length);
-      const line: CartLine = { key: uuid(), product: p, unitId: preferred, qty: 1, batches, priceOverride: null, discountPct: 0 };
+      setFlashKey(key);
+      const line: CartLine = { key, product: p, unitId: preferred, qty: 1, batches, priceOverride: null, discountPct: 0 };
       return { ...c, lines: [...c.lines, line] };
     });
-  }, [backend, t]);
+    const name = lang === 'ur' && p.name_ur ? p.name_ur : p.name;
+    const soon = daysTo(p.nearest_expiry);
+    if (soon !== null && soon >= 0 && soon <= 7) notify(soon === 0 ? t('pos.expires_today', { name }) : t('pos.expires_soon', { name, n: soon }), 'warn');
+    else notify(`✓ ${t('pos.added', { name })}`);
+  }, [backend, t, lang]);
 
   // Nuskha AI: many lines at once (voice or prescription), after the counter person checked them.
   const addMany = async (picks: AiPick[]) => {
@@ -127,8 +161,11 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
 
   const updateLine = (i: number, patch: Partial<CartLine>) => setCart((c) => ({ ...c, lines: c.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
   const removeLine = (i: number) => {
+    const before = cart;
+    const gone = cart.lines[i];
     setCart((c) => ({ ...c, lines: c.lines.filter((_, j) => j !== i) }));
     setSelected((s) => Math.max(0, Math.min(s, cart.lines.length - 2)));
+    if (gone) notify(t('pos.removed', { name: gone.product.name }), 'ok', () => { setCart(before); setToast(null); focusSearch(); });
   };
 
   // ---- Customer ----
@@ -151,6 +188,24 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
     saleId.current = uuid();
     focusSearch();
   };
+
+  const clearBill = () => {
+    const before = { cart, billDiscountText, cashText, prescription, approvals };
+    resetSale();
+    notify(t('pos.cleared'), 'ok', () => {
+      setCart(before.cart); setBillDiscountText(before.billDiscountText); setCashText(before.cashText);
+      setPrescription(before.prescription); setApprovals(before.approvals); setToast(null); focusSearch();
+    });
+  };
+
+  // Bill discount in % follows the bill: recalculated whenever the lines change (7).
+  const afterLines = (priced.bill?.grossTotal ?? 0) - (priced.bill?.discountTotal ?? 0);
+  useEffect(() => {
+    if (discMode !== 'pct') return;
+    const pct = Number(billDiscountText || '0');
+    const amount = Number.isFinite(pct) ? Math.round(afterLines * Math.max(0, Math.min(100, pct)) / 100) : 0;
+    setCart((c) => (c.billDiscount === amount ? c : { ...c, billDiscount: amount }));
+  }, [discMode, billDiscountText, afterLines]);
 
   // ---- Completing the sale ----
   const needsRx = cart.lines.some((l) => l.product.rx_required || l.product.is_controlled);
@@ -255,6 +310,7 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
       }
       else if (k === 'F12') { handled(); void complete(); }
       else if (k === 'F11') { handled(); setDialog({ kind: 'return' }); }
+      else if (k === '?' && !(document.activeElement instanceof HTMLInputElement)) { handled(); setDialog({ kind: 'keys' }); }
       else if (e.ctrlKey && (k === 'u' || k === 'U')) {
         handled();
         if (line) {
@@ -293,12 +349,16 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
           : <div className="brand"><span className="brand-mark">N</span> Nuskha</div>}
         <div className="topbar-place">{ctx.pharmacy} · {ctx.branch.name} · {ctx.device.name}</div>
         <div className="topbar-right">
-          <span className="sync-pill">● {t('sync.synced')}</span>
-          <span className="who">{session.staff.name}</span>
+          {isDemo(ctx) ? <span className="sync-pill practice" title={t('pos.demo')}>● {t('pos.practice')}</span>
+            : <span className="sync-pill">● {t('sync.synced')}</span>}
           {props.onBackOffice && <button type="button" className="link-btn" onClick={props.onBackOffice}>Back office</button>}
           <button type="button" className="link-btn" onClick={props.onToggleLang}>{t('pos.language')}</button>
-          <button type="button" className="link-btn" onClick={() => setDialog({ kind: 'close_shift' })}>{t('pos.close_shift')}</button>
-          <button type="button" className="link-btn" onClick={props.onSignOut}>{t('pos.lock')}</button>
+          <span className="topbar-sep" aria-hidden />
+          <span className="who"><span className="who-avatar" aria-hidden>{session.staff.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>{session.staff.name}</span>
+          <button type="button" className="btn small-btn lock-btn" onClick={props.onSignOut} title="Lock this counter (your shift stays open)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>{t('pos.lock')}</button>
+          <button type="button" className="btn small-btn shift-btn" onClick={() => setDialog({ kind: 'close_shift' })} title="Count the cash and end this shift">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M12 2v10" /><path d="M18.4 6.6a9 9 0 1 1-12.8 0" /></svg>{t('pos.close_shift')}</button>
         </div>
       </header>
 
@@ -339,7 +399,7 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
                     </div>
                     <div className="r-side">
                       <span className="r-price">{p.units.map((u) => `${unitLabel(u)} ${rsShort(u.price ?? 0)}`).slice(0, 2).join(' · ')}</span>
-                      <span className={p.stock_base > 0 ? 'r-stock' : 'r-stock out'}>
+                      <span className={`${p.stock_base > 0 ? 'r-stock' : 'r-stock out'}${expiryTone(p.nearest_expiry)}`}>
                         {p.stock_base > 0 ? t('pos.in_stock', { n: p.stock_base }) : t('pos.out_of_stock')}
                         {p.nearest_expiry ? ` · ${t('pos.expires', { date: shortDate(p.nearest_expiry) })}` : ''}
                       </span>
@@ -349,7 +409,6 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
               </ul>
             )}
           </div>
-          <div className="shortcuts">{t('pos.shortcuts')}</div>
 
           <div className="cart">
             <div className="cart-head">
@@ -361,13 +420,14 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
               const l = r.line;
               const first = r.allocations[0];
               return (
-                <div key={l.key} className={`cart-row${i === selected ? ' selected' : ''}${r.short > 0 ? ' short' : ''}`} onClick={() => setSelected(i)}>
+                <div key={l.key} className={`cart-row${i === selected ? ' selected' : ''}${r.short > 0 ? ' short' : ''}${flashKey === l.key ? ' flash' : ''}`}
+                     onAnimationEnd={() => setFlashKey(null)} onClick={() => setSelected(i)}>
                   <div className="c-item">
                     <div className="c-name">{lang === 'ur' && l.product.name_ur ? l.product.name_ur : l.product.name}
                       {l.product.is_controlled && <span className="tag ctl">{t('pos.controlled')}</span>}
                       {l.product.rx_required && !l.product.is_controlled && <span className="tag rx">{t('pos.rx')}</span>}
                     </div>
-                    <div className="c-sub">
+                    <div className={`c-sub${first ? expiryTone(first.expiry) : ''}`}>
                       {first ? t('pos.batch', { batch: first.batchNumber + (r.allocations.length > 1 ? ` +${r.allocations.length - 1}` : ''), date: shortDate(first.expiry) })
                         : t('pos.out_of_stock')}
                     </div>
@@ -398,9 +458,10 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
           <div className="bill-footer">
             <button type="button" className="btn ghost" onClick={() => void hold()} disabled={!cart.lines.length}>{t('pos.hold')}</button>
             <button type="button" className="btn ghost" onClick={() => void showHeld()}>{t('pos.held')}</button>
-            <button type="button" className="btn ghost" onClick={resetSale} disabled={!cart.lines.length}>{t('pos.clear')}</button>
+            <button type="button" className="btn ghost" onClick={clearBill} disabled={!cart.lines.length}>{t('pos.clear')}</button>
             <button type="button" className="btn ghost" onClick={() => setDialog({ kind: 'return' })}>{t('sale.return')} (F11)</button>
             <input className="note" placeholder={t('pos.note')} value={cart.note} onChange={(e) => setCart((c) => ({ ...c, note: e.target.value }))} />
+            <button type="button" className="btn ghost keys-btn" onClick={() => setDialog({ kind: 'keys' })} title={t('pos.keys_title')}><kbd>?</kbd> {t('pos.keys')}</button>
           </div>
         </section>
 
@@ -439,22 +500,33 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
             <div className="line"><span>{t('pos.items')}</span><span>{cart.lines.reduce((s, l) => s + l.qty, 0)}</span></div>
             <div className="line"><span>{t('pos.subtotal')}</span><span>{rs(priced.bill?.grossTotal ?? 0)}</span></div>
             {(priced.bill?.discountTotal ?? 0) > 0 && <div className="line"><span>{t('pos.line_discounts')}</span><span>− {rs(priced.bill!.discountTotal)}</span></div>}
-            <label className="line field-inline">
-              <span>{t('pos.bill_discount')}</span>
-              <input ref={billDiscRef} inputMode="decimal" value={billDiscountText} placeholder="0"
-                     onChange={(e) => { setBillDiscountText(e.target.value); setCart((c) => ({ ...c, billDiscount: toPaisa(e.target.value || '0') ?? 0 })); }}
-                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
-            </label>
+            <div className="line field-inline">
+              <label htmlFor="bill-disc">{t('pos.bill_discount')}</label>
+              <span className="disc-wrap">
+                <span className="seg" role="radiogroup" aria-label={t('pos.disc_mode')}>
+                  {(['rs', 'pct'] as const).map((m) => (
+                    <button key={m} type="button" role="radio" aria-checked={discMode === m} className={discMode === m ? 'on' : ''}
+                            onClick={() => { setDiscMode(m); setBillDiscountText(''); setCart((c) => ({ ...c, billDiscount: 0 })); billDiscRef.current?.focus(); }}>
+                      {m === 'rs' ? 'Rs' : '%'}</button>
+                  ))}
+                </span>
+                <input id="bill-disc" ref={billDiscRef} inputMode="decimal" value={billDiscountText} placeholder="0"
+                       onChange={(e) => { setBillDiscountText(e.target.value); if (discMode === 'rs') setCart((c) => ({ ...c, billDiscount: toPaisa(e.target.value || '0') ?? 0 })); }}
+                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
+              </span>
+            </div>
+            {discMode === 'pct' && cart.billDiscount > 0 && <div className="line muted small"><span /><span>− {rs(cart.billDiscount)}</span></div>}
             {(priced.bill?.rounding ?? 0) !== 0 && <div className="line muted"><span>{t('pos.rounding')}</span><span>{rs(priced.bill!.rounding)}</span></div>}
             <div className="grand"><span>{t('sale.total')}</span><span>{rs(grand)}</span></div>
           </div>
 
           <div className="panel">
             <div className="panel-title">{t('pos.payment_method')}</div>
-            <div className="methods">
+            <div className="methods" role="radiogroup" aria-label={t('pos.payment_method')}>
               {METHODS.map((m) => (
-                <button key={m.id} type="button" className={`method${cart.method === m.id ? ' on' : ''}`} onClick={() => setCart((c) => ({ ...c, method: m.id }))}>
-                  {t(m.key)}
+                <button key={m.id} type="button" role="radio" aria-checked={cart.method === m.id} className={`method${cart.method === m.id ? ' on' : ''}`}
+                        onClick={() => setCart((c) => ({ ...c, method: m.id }))}>
+                  <span className="method-tick" aria-hidden>{cart.method === m.id ? '✓' : ''}</span>{t(m.key)}
                 </button>
               ))}
             </div>
@@ -462,9 +534,13 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
               <div className="cash-row">
                 <label className="field">
                   <span>{t('pos.cash_received')}</span>
-                  <input ref={cashRef} inputMode="decimal" value={cashText} placeholder={grand ? String(cart.customer ? 0 : grand / 100) : ''}
-                         onChange={(e) => { setCashText(e.target.value); setCart((c) => ({ ...c, cashReceived: e.target.value.trim() ? toPaisa(e.target.value) : null })); }}
-                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void complete(); } }} />
+                  <span className="cash-input">
+                    <input ref={cashRef} inputMode="decimal" value={cashText} placeholder={cart.customer ? '0' : t('pos.exact_hint')}
+                           onChange={(e) => { setCashText(e.target.value); setCart((c) => ({ ...c, cashReceived: e.target.value.trim() ? toPaisa(e.target.value) : null })); }}
+                           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void complete(); } }} />
+                    <button type="button" className="exact-chip" disabled={!grand}
+                            onClick={() => { const v = String(grand / 100); setCashText(v); setCart((c) => ({ ...c, cashReceived: grand })); cashRef.current?.focus(); }}>{t('pos.exact')}</button>
+                  </span>
                 </label>
                 <div className="change">
                   <span className="muted small">{t('sale.change')}</span>
@@ -510,6 +586,21 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
       {dialog?.kind === 'return' && (
         <ReturnDialog {...props} session={session} seq={returnSeq} onClose={() => { setDialog(null); focusSearch(); }}
           onDone={(text) => { setReturnSeq((n) => n + 1); setDialog(null); say(text, 'info'); focusSearch(); }} />
+      )}
+      {toast && (
+        <div key={toast.id} className={`pos-toast ${toast.tone}`} role="status" aria-live="polite">
+          <span>{toast.text}</span>
+          {toast.undo && <button type="button" onClick={toast.undo}>{t('pos.undo')}</button>}
+        </div>
+      )}
+      {dialog?.kind === 'keys' && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t('pos.keys_title')} onMouseDown={(e) => { if (e.target === e.currentTarget) { setDialog(null); focusSearch(); } }}>
+          <div className="card keys-sheet">
+            <div className="modal-head"><h2>{t('pos.keys_title')}</h2>
+              <button type="button" className="icon-btn" aria-label="Close" onClick={() => { setDialog(null); focusSearch(); }}>×</button></div>
+            <ul>{t('pos.shortcuts').split(' · ').map((x) => { const [k, ...w] = x.split(' '); return <li key={x}><kbd>{k}</kbd><span>{w.join(' ')}</span></li>; })}</ul>
+          </div>
+        </div>
       )}
       <div id="print-area" aria-hidden />
     </div>

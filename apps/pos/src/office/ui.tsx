@@ -37,6 +37,11 @@ export function PageHead(props: { title: string; sub?: string; children?: ReactN
   );
 }
 
+/** A small shimmering placeholder for a number or word that is still loading. */
+export function Skel(props: { w?: number }) {
+  return <span className="skeleton skel-inline" style={props.w ? { width: props.w } : undefined} role="status" aria-label="Loading" />;
+}
+
 export function Stat(props: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'good' | 'bad' | 'warn' | undefined }) {
   return (
     <div className={`stat${props.tone ? ` ${props.tone}` : ''}`}>
@@ -56,7 +61,20 @@ export interface Col<T> {
 
 export function Table<T>(props: { rows: T[] | null; cols: Col<T>[]; onRow?: (row: T) => void; empty?: string; error?: string | null }) {
   if (props.error) return <div className="form-error">{props.error}</div>;
-  if (!props.rows) return <div className="loading-row"><span className="spinner small" /> Loading…</div>;
+  if (!props.rows) {
+    // While loading: the table's own shape, gently shimmering (screen readers hear "Loading").
+    return (
+      <div className="table-wrap" aria-busy="true">
+        <span className="sr-only">Loading…</span>
+        <table className="table">
+          <thead><tr>{props.cols.map((c) => <th key={c.label} className={c.num ? 'num' : ''}>{c.label}</th>)}</tr></thead>
+          <tbody>{[0, 1, 2, 3, 4].map((i) => (
+            <tr key={i}>{props.cols.map((c, j) => <td key={c.label}><span className="skeleton skel-cell" style={{ width: `${[70, 45, 55, 35, 60][(i + j) % 5]}%` }} /></td>)}</tr>
+          ))}</tbody>
+        </table>
+      </div>
+    );
+  }
   if (!props.rows.length) return <div className="empty">{props.empty ?? 'Nothing here yet.'}</div>;
   return (
     <div className="table-wrap">

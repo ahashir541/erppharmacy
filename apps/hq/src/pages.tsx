@@ -2,7 +2,7 @@
 // database function and goes into the platform audit log with who did it and why.
 import { useState } from 'react';
 import { Modal, PageHead, Stat, Table, dateOf, timeOf, useLoad, useSubmit } from '../../pos/src/office/ui.tsx';
-import { call, errorText, rs, toMinor, uploadRelease } from './api.ts';
+import { call, errorText, notify, rs, toMinor, uploadRelease } from './api.ts';
 
 type Go = (page: 'overview' | 'pharmacies' | 'payments' | 'plans' | 'announcements' | 'updates', arg?: string) => void;
 
@@ -222,8 +222,8 @@ function PharmacyDetail(props: { id: string; onBack: () => void }) {
   if (!x) return d.error ? <div className="form-error">{d.error}</div> : <div className="loading-row"><span className="spinner small" /></div>;
   const p = x.pharmacy;
   const planName = plans.data?.plans.find((pl) => pl.code === x.plan)?.name ?? x.plan;
-  const act = async (fn: () => Promise<unknown>) => { setErr(null); try { await fn(); d.reload(); } catch (e) { setErr(errorText(e)); } };
-  const done = () => { setModal(null); d.reload(); };
+  const act = async (fn: () => Promise<unknown>) => { setErr(null); try { await fn(); d.reload(); notify('Saved'); } catch (e) { setErr(errorText(e)); } };
+  const done = () => { setModal(null); d.reload(); notify('Saved'); };
   const left = daysLeft(p.trial_ends_at);
   const unpaid = x.invoices.filter((i) => ['due', 'overdue', 'submitted'].includes(i.status)).reduce((a, i) => a + Number(i.amount), 0);
   const toCheck = x.payments.filter((m) => m.status === 'pending').length;

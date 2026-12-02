@@ -25,6 +25,8 @@ await build({
   bundle: true, platform: 'node', format: 'esm', target: 'node20',
   external: ['@electric-sql/pglite', '@electric-sql/pglite/*'],
   banner: { js: '// Nuskha HQ server. Built file; the source is apps/server/src/hq.ts.' }, logLevel: 'warning',
+  // The version shown in HQ comes from apps/hq/package.json, so it can never be left behind.
+  define: { __HQ_VERSION__: JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, 'apps/hq/package.json'), 'utf8')).version) },
 });
 
 step('Database files');

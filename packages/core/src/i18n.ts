@@ -5,7 +5,7 @@
 export type Lang = 'en' | 'ur';
 
 const en = {
-  'app.name': 'MedFlow',
+  'app.name': 'Nuskha',
   'common.save': 'Save',
   'common.cancel': 'Cancel',
   'common.next': 'Next',
@@ -55,7 +55,7 @@ const en = {
   'sync.offline': 'Offline · {n} waiting',
   'sync.attention': 'Needs attention',
   'licence.expiring': 'Connect to the internet within {hours} hours to keep selling.',
-  'licence.stopped': 'Selling is paused. Connect to the internet or contact MedFlow.',
+  'licence.stopped': 'Selling is paused. Connect to the internet or contact Nuskha.',
   'update.ready': 'An update will install after closing time.',
   'update.required': 'This version is too old. Restart to update.',
   'wizard.title': 'Set up your pharmacy',
@@ -69,16 +69,16 @@ const en = {
   'wizard.first_sale': 'First sale',
   'wizard.skip': 'Do this later',
   'wizard.complete': 'All set. Your pharmacy is ready to sell.',
-  'account.read_only': 'MedFlow is read-only. You can see and export everything, but not sell.',
-  'account.grace': 'Your MedFlow payment is overdue. Please pay within {days} days.',
+  'account.read_only': 'Nuskha is read-only. You can see and export everything, but not sell.',
+  'account.grace': 'Your Nuskha payment is overdue. Please pay within {days} days.',
   'help.button': 'Help',
-  'help.sent': 'Sent. MedFlow support will reply here.',
+  'help.sent': 'Sent. Nuskha support will reply here.',
 } as const;
 
 export type MessageKey = keyof typeof en;
 
 const ur: Record<MessageKey, string> = {
-  'app.name': 'میڈ فلو',
+  'app.name': 'نسخہ',
   'common.save': 'محفوظ کریں',
   'common.cancel': 'منسوخ',
   'common.next': 'آگے',
@@ -128,7 +128,7 @@ const ur: Record<MessageKey, string> = {
   'sync.offline': 'آف لائن · {n} منتظر',
   'sync.attention': 'توجہ درکار',
   'licence.expiring': 'فروخت جاری رکھنے کے لیے {hours} گھنٹوں میں انٹرنیٹ سے جڑیں۔',
-  'licence.stopped': 'فروخت روک دی گئی ہے۔ انٹرنیٹ سے جڑیں یا میڈ فلو سے رابطہ کریں۔',
+  'licence.stopped': 'فروخت روک دی گئی ہے۔ انٹرنیٹ سے جڑیں یا نسخہ سے رابطہ کریں۔',
   'update.ready': 'اپ ڈیٹ دکان بند ہونے کے بعد انسٹال ہوگی۔',
   'update.required': 'یہ ورژن بہت پرانا ہے۔ اپ ڈیٹ کے لیے دوبارہ شروع کریں۔',
   'wizard.title': 'اپنی فارمیسی ترتیب دیں',
@@ -142,10 +142,10 @@ const ur: Record<MessageKey, string> = {
   'wizard.first_sale': 'پہلی فروخت',
   'wizard.skip': 'بعد میں کریں',
   'wizard.complete': 'سب تیار ہے۔ آپ کی فارمیسی فروخت کے لیے تیار ہے۔',
-  'account.read_only': 'میڈ فلو صرف دیکھنے کے لیے ہے۔ آپ سب دیکھ اور نکال سکتے ہیں، فروخت نہیں کر سکتے۔',
-  'account.grace': 'آپ کی میڈ فلو ادائیگی باقی ہے۔ {days} دن میں ادا کریں۔',
+  'account.read_only': 'نسخہ صرف دیکھنے کے لیے ہے۔ آپ سب دیکھ اور نکال سکتے ہیں، فروخت نہیں کر سکتے۔',
+  'account.grace': 'آپ کی نسخہ ادائیگی باقی ہے۔ {days} دن میں ادا کریں۔',
   'help.button': 'مدد',
-  'help.sent': 'بھیج دیا گیا۔ میڈ فلو سپورٹ یہیں جواب دے گی۔',
+  'help.sent': 'بھیج دیا گیا۔ نسخہ سپورٹ یہیں جواب دے گی۔',
 };
 
 export const MESSAGES: Record<Lang, Record<MessageKey, string>> = { en, ur };

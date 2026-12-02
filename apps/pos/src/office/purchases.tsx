@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toPaisa } from '../util.ts';
 import { useMoneyAccounts } from './parties.tsx';
-import { dateOf, Modal, money, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type PageProps } from './ui.tsx';
+import { dateOf, Modal, money, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type PageProps, Skel } from './ui.tsx';
 
 interface ProductPick { id: string; brand_name: string; units: Array<{ id: string; name: string; factor: number }> }
 interface Line { key: string; product: ProductPick | null; unitId: string; batch: string; expiry: string; qty: string; bonus: string; cost: string; retail: string;
@@ -70,7 +70,7 @@ function Deliveries(props: PageProps & { onEdit: (d: DeliveryRow) => void; onCha
   return (
     <>
       <div className="stats">
-        <Stat label="Deliveries" value={data?.length ?? '…'} />
+        <Stat label="Deliveries" value={data?.length ?? <Skel />} />
         <Stat label="Bought (invoices)" value={money(total)} />
         <Stat label="Still unpaid on these" value={money((data ?? []).reduce((s, r) => s + Number(r.open ?? 0), 0))} tone="warn" />
       </div>

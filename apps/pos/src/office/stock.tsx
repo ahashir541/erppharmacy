@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { toPaisa } from '../util.ts';
 import { ProductDrawer } from './extras.tsx';
 import { ImportProducts } from './importer.tsx';
-import { csvButton, dateOf, Modal, money, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type Col, type PageProps } from './ui.tsx';
+import { csvButton, dateOf, Modal, money, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type Col, type PageProps, Skel } from './ui.tsx';
 
 interface ProductRow { id: string; brand_name: string; strength: string | null; generic: string | null; company: string | null; rack_location: string | null;
                        stock: number; sellable: number; nearest_expiry: string | null; reorder_level: number | null; is_controlled: boolean; rx_required: boolean;
@@ -38,7 +38,7 @@ export function Products(props: PageProps) {
         <button type="button" className="btn primary" onClick={() => setAdding(true)}>+ Add product</button>
       </PageHead>
       <div className="stats">
-        <Stat label="Medicines" value={data?.length ?? '…'} />
+        <Stat label="Medicines" value={data?.length ?? <Skel />} />
         <Stat label="Low stock" value={low.length} tone={low.length ? 'bad' : undefined} sub="at or below reorder level" />
         <Stat label="Out of stock" value={(data ?? []).filter((r) => r.sellable <= 0).length} />
       </div>

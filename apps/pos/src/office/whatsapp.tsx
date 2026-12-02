@@ -10,7 +10,7 @@ import { errorText } from '../util.ts';
 import { amt, DEFAULTS, fill, openWa, reorderText, setWaMode, signature, summaryText, waDate, waMode, waPhone, type WaLang, type WaMode } from '../wa.ts';
 import { ProductPicker } from './purchases.tsx';
 import { printUdhaarLetter } from '../letter.ts';
-import { dateOf, money, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type PageProps } from './ui.tsx';
+import { dateOf, money, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type PageProps, Skel } from './ui.tsx';
 
 export interface WaSettings {
   pharmacy: string; owner_phone: string | null; number: string | null; owner_number: string | null; language: WaLang; interval_days: number;
@@ -110,7 +110,7 @@ function UdhaarReminders(props: PageProps & { s: WaSettings }) {
   return (
     <>
       <div className="stats">
-        <Stat label="Customers who owe" value={rows?.length ?? '…'} />
+        <Stat label="Customers who owe" value={rows?.length ?? <Skel />} />
         <Stat label="Total udhaar" value={money((rows ?? []).reduce((a, r) => a + Number(r.balance), 0))} tone="warn" />
         <Stat label="Reminders due today" value={dueTotal} sub={`Not reminded in the last ${props.s.interval_days} days`} tone={dueTotal ? 'bad' : undefined} />
         <Stat label="Sent this session" value={Object.keys(sent).length} tone="good" />
@@ -401,9 +401,9 @@ export function WhatsAppToday(props: PageProps) {
       <div className="wa-today-head"><div className="panel-title"><WaIcon /> WhatsApp today</div>
         <button type="button" className="link-btn" onClick={() => props.go('whatsapp')}>Open WhatsApp & reminders →</button></div>
       <div className="wa-today-row">
-        <button type="button" className="wa-count" onClick={() => props.go('whatsapp')}><strong>{n ? n.due : '…'}</strong><span>udhaar reminders due</span></button>
-        <button type="button" className="wa-count" onClick={() => props.go('whatsapp')}><strong>{n ? n.refills : '…'}</strong><span>refills due today</span></button>
-        <button type="button" className="wa-count" onClick={() => props.go('whatsapp')}><strong>{n ? n.low : '…'}</strong><span>medicines running low</span></button>
+        <button type="button" className="wa-count" onClick={() => props.go('whatsapp')}><strong>{n ? n.due : <Skel />}</strong><span>udhaar reminders due</span></button>
+        <button type="button" className="wa-count" onClick={() => props.go('whatsapp')}><strong>{n ? n.refills : <Skel />}</strong><span>refills due today</span></button>
+        <button type="button" className="wa-count" onClick={() => props.go('whatsapp')}><strong>{n ? n.low : <Skel />}</strong><span>medicines running low</span></button>
         <button type="button" className="btn wa-btn" disabled={!sum.text || !waPhone(to)} title={waPhone(to) ? '' : 'Add the owner number in WhatsApp & reminders → Setup'} onClick={() => void send()}><WaIcon /> Send today's summary to owner</button>
       </div>
       {msg && <div className={msg.bad ? 'form-error' : 'message info'}>{msg.text}</div>}

@@ -22,7 +22,7 @@ function schemaVersion(): string {
   return (h >>> 0).toString(36);
 }
 
-export async function openLocalBackend(onProgress: (text: string) => void = () => {}): Promise<LocalBackend> {
+export async function openLocalBackend(onProgress: (text: string) => void = () => {}, retry = true): Promise<LocalBackend> {
   const name = `idb://medflow-pos-demo-v2-${schemaVersion()}`;
   const db = new PGlite(name, { extensions: { pg_trgm } });
   await db.waitReady;
@@ -33,6 +33,17 @@ export async function openLocalBackend(onProgress: (text: string) => void = () =
     seeded = (await db.query<{ n: number }>(`select count(*)::int n from tenants where id = $1`, [DEMO.tenant])).rows[0]!.n > 0;
   }
   if (!seeded) {
+    // A setup that was stopped half way (window closed, page reloaded) leaves a partial database.
+    // Start again from a clean one instead of failing on what is already there.
+    const partial = (await db.query<{ d: boolean }>(`select exists (select 1 from pg_roles where rolname = 'anon') as d`)).rows[0]?.d;
+    if (partial && retry) {
+      await db.close();
+      await new Promise<void>((done) => {
+        const req = indexedDB.deleteDatabase(`/pglite/${name.slice('idb://'.length)}`);
+        req.onsuccess = req.onerror = req.onblocked = () => done();
+      });
+      return openLocalBackend(onProgress, false);
+    }
     onProgress('Setting up the database…');
     await db.exec(stubs);
     const files = Object.keys(MIGRATIONS).sort();

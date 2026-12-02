@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { errorText, toPaisa } from '../util.ts';
 import { waPhone } from '../wa.ts';
 import { messages, RegularMedicines, sendWa, useWaSettings, WaIcon } from './whatsapp.tsx';
-import { csvButton, DateRange, dateOf, Modal, money, monthStart, PageHead, Stat, Table, useLoad, useSubmit, type Col, type PageProps } from './ui.tsx';
+import { csvButton, DateRange, dateOf, Modal, money, monthStart, PageHead, Stat, Table, useLoad, useSubmit, type Col, type PageProps, Skel } from './ui.tsx';
 
 /** Where money can come from or go to: an open cash drawer, or a bank / wallet account. */
 export function useMoneyAccounts(props: PageProps) {
@@ -209,7 +209,7 @@ export function Suppliers(props: PageProps) {
       <div className="stats">
         <Stat label="You owe suppliers" value={money(total)} tone="warn" />
         <Stat label="Overdue" value={money(dueSoon)} tone={dueSoon ? 'bad' : undefined} />
-        <Stat label="Suppliers" value={data?.length ?? '…'} />
+        <Stat label="Suppliers" value={data?.length ?? <Skel />} />
       </div>
       <Table rows={data} error={error} onRow={setOpen} cols={[
         { label: 'Supplier', value: (r) => <><strong>{r.name}</strong><div className="muted small">{r.phone}</div></> },

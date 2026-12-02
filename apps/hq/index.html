@@ -21,8 +21,46 @@
     <meta name="color-scheme" content="light" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      /* Opening (O1): the ring fills while Nuskha starts; when ready it completes and the logo glides
+         to its place at the top left as the app appears. No words unless it takes unusually long. */
+      #splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #ffffff; transition: opacity .45s ease .25s; }
+      #splash .ring-wrap { position: relative; width: 120px; height: 120px; transition: transform .6s cubic-bezier(.6,0,.2,1); }
+      #splash svg { position: absolute; inset: 0; }
+      #splash .track { stroke: #eceaf7; }
+      #splash .ring { stroke: #f5a623; stroke-dasharray: 390; stroke-dashoffset: 390; animation: splash-fill 1.6s cubic-bezier(.2,.7,.3,1) forwards; transition: stroke-dashoffset .25s ease-out, opacity .2s ease .25s; }
+      #splash .slow { position: absolute; top: calc(50% + 84px); left: 0; right: 0; text-align: center; font: 500 14px Inter, 'Segoe UI', system-ui, sans-serif; color: #6b7a8d; opacity: 0; transition: opacity .4s; }
+      #splash.slow .slow { opacity: 1; }
+      #splash.done .ring { animation: none; stroke-dashoffset: 0; opacity: 0; }
+      #splash.done .ring-wrap { transform: translate(calc(-50vw + 64px), calc(-50vh + 56px)) scale(.34); }
+      #splash.done { opacity: 0; pointer-events: none; }
+      #splash.done .slow { opacity: 0; }
+      @keyframes splash-fill { to { stroke-dashoffset: 58; } }
+      @media (prefers-reduced-motion: reduce) {
+        #splash .ring { animation: none; stroke-dashoffset: 0; }
+        #splash.done .ring-wrap { transform: none; }
+        #splash, #splash .ring-wrap { transition: opacity .2s; }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" role="status" aria-label="Nuskha HQ is opening">
+      <div class="ring-wrap">
+        <svg width="120" height="120" viewBox="0 0 140 140" aria-hidden="true" style="transform: rotate(-90deg)">
+          <circle class="track" cx="70" cy="70" r="62" fill="none" stroke-width="5"></circle>
+          <circle class="ring" cx="70" cy="70" r="62" fill="none" stroke-width="5" stroke-linecap="round"></circle>
+        </svg>
+        <svg width="120" height="120" viewBox="0 0 140 140" aria-hidden="true" shape-rendering="geometricPrecision">
+          <!-- The exact Nuskha logo (public/icon.svg), vector: sharp on any screen, 4K included -->
+          <g transform="translate(20 20) scale(1.5625)">
+            <circle cx="32" cy="32" r="32" fill="#1a1446"></circle>
+            <path d="M15 28C15 44 22 50 32 50C42 50 49 44 49 28" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"></path>
+            <circle cx="32" cy="22" r="5.5" fill="#f5a623"></circle>
+          </g>
+        </svg>
+      </div>
+      <div class="slow">Still opening… Nuskha HQ is starting on this computer.</div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

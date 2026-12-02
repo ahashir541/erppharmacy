@@ -87,6 +87,11 @@ static class Program
 class MainWindow : Form
 {
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    [DllImport("user32.dll")] static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+    const int Edge = 6;          // px around the page where the window can be resized
+    const int BarHeight = 34;    // Nuskha's own title strip
+    readonly Panel nativeBar = new Panel();
 
     static readonly Color Page = Color.FromArgb(0xF4, 0xF6, 0xF8);
     static readonly Color Navy = Color.FromArgb(0x1A, 0x14, 0x46);
@@ -105,7 +110,9 @@ class MainWindow : Form
         origin = u.Scheme + "://" + u.Authority;
         Text = Program.Title;
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-        BackColor = Page;
+        BackColor = Color.FromArgb(0xD9, 0xDC, 0xE6); // the thin frame you see when the window is not full screen
+        // Professional software look: no Windows title bar; Nuskha draws its own strip (title, − □ ×).
+        FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1366, 820);
         MinimumSize = new Size(1000, 640);
@@ -118,15 +125,89 @@ class MainWindow : Form
         waiting.Text = ""; // the opening animation in the page takes over; no words while it starts
         web.Dock = DockStyle.Fill;
         web.DefaultBackgroundColor = Color.White;
+        // While the page is not there yet, a plain native strip with the title and − ×, so the window can always be closed.
+        nativeBar.Dock = DockStyle.Top;
+        nativeBar.Height = BarHeight;
+        nativeBar.BackColor = Color.White;
+        Label t = new Label { Text = Program.Title, AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
+                              Padding = new Padding(14, 0, 0, 0), Font = new Font("Segoe UI Semibold", 10f), ForeColor = Navy };
+        t.MouseDown += (o, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); } };
+        Button close = BarButton("✕", () => Close());
+        Button min = BarButton("—", () => WindowState = FormWindowState.Minimized);
+        nativeBar.Controls.Add(close);
+        nativeBar.Controls.Add(min);
+        nativeBar.Controls.Add(t);
+        t.BringToFront(); // the title fills what the buttons leave (Fill is laid out last)
         Controls.Add(web);
         Controls.Add(waiting);
+        Controls.Add(nativeBar);
         waiting.BringToFront();
+        nativeBar.BringToFront();
+        waiting.VisibleChanged += (o, e) => nativeBar.Visible = waiting.Visible;
         Load += async (s, e) => await Start();
+    }
+
+    Button BarButton(string text, Action click)
+    {
+        Button b = new Button { Text = text, Dock = DockStyle.Right, Width = 46, FlatStyle = FlatStyle.Flat, BackColor = Color.White,
+                                ForeColor = Navy, Font = new Font("Segoe UI", 10f), TabStop = false };
+        b.FlatAppearance.BorderSize = 0;
+        b.Click += (o, e) => click();
+        return b;
+    }
+
+    // Full screen without covering the taskbar; a thin frame for resizing when not full screen.
+    void FitFrame()
+    {
+        try { MaximizedBounds = new Rectangle(Point.Empty, Screen.FromHandle(Handle).WorkingArea.Size); } catch { }
+        Padding = WindowState == FormWindowState.Maximized ? Padding.Empty : new Padding(1);
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        FitFrame();
+        base.OnResize(e);
+        try { if (web.CoreWebView2 != null) web.CoreWebView2.PostWebMessageAsString(WindowState == FormWindowState.Maximized ? "maximized" : "normal"); } catch { }
+    }
+
+    protected override void OnLocationChanged(EventArgs e) { FitFrame(); base.OnLocationChanged(e); }
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            CreateParams cp = base.CreateParams;
+            cp.Style |= 0x00020000 | 0x00040000; // minimize box + resizable frame behaviour (snap, Win+arrows) without a title bar
+            return cp;
+        }
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x0083 && m.WParam != IntPtr.Zero) { m.Result = IntPtr.Zero; return; } // WM_NCCALCSIZE: no Windows frame drawn
+        base.WndProc(ref m);
+        if (m.Msg == 0x0084 && WindowState != FormWindowState.Maximized) // WM_NCHITTEST: resize from the edges
+        {
+            Point p = PointToClient(new Point(unchecked((short)(long)m.LParam), unchecked((short)((long)m.LParam >> 16))));
+            bool l = p.X < Edge, r = p.X >= ClientSize.Width - Edge, t = p.Y < Edge, b = p.Y >= ClientSize.Height - Edge;
+            if (t && l) m.Result = (IntPtr)13; else if (t && r) m.Result = (IntPtr)14; else if (b && l) m.Result = (IntPtr)16;
+            else if (b && r) m.Result = (IntPtr)17; else if (l) m.Result = (IntPtr)10; else if (r) m.Result = (IntPtr)11;
+            else if (t) m.Result = (IntPtr)12; else if (b) m.Result = (IntPtr)15;
+        }
+    }
+
+    void FromPage(string msg)
+    {
+        if (msg == "min") WindowState = FormWindowState.Minimized;
+        else if (msg == "max") WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+        else if (msg == "close") Close();
     }
 
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        int round = 2; // Windows 11: rounded window corners
+        try { DwmSetWindowAttribute(Handle, 33, ref round, 4); } catch { }
         // Windows 11: a light title bar in Nuskha's colours instead of a black one.
         int light = 0, caption = Bgr(Page), text = Bgr(Navy);
         try
@@ -156,6 +237,9 @@ class MainWindow : Form
         s.IsPasswordAutosaveEnabled = false;
         s.IsBuiltInErrorPageEnabled = false;
         s.IsZoomControlEnabled = true; // Ctrl + mouse wheel still makes text bigger for older eyes
+        s.IsNonClientRegionSupportEnabled = true; // the page's title strip moves the window (CSS app-region: drag)
+        core.WebMessageReceived += (o, a) => { try { FromPage(a.TryGetWebMessageAsString()); } catch { } };
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(TitleStrip.Script(origin, Program.Title));
 
         core.ContextMenuRequested += (o, a) =>
         {
@@ -233,4 +317,56 @@ class MainWindow : Form
         t.Tick += (o, e) => { t.Stop(); t.Dispose(); if (web.CoreWebView2 != null) web.CoreWebView2.Navigate(url); };
         t.Start();
     }
+}
+
+/** Nuskha's own title strip, put into every page of this window (never in a browser or on the cloud). */
+static class TitleStrip
+{
+    public static string Script(string origin, string title)
+    {
+        return @"(function(){
+if (window.top !== window || location.origin !== '" + origin + @"') return;
+function add(){
+ if (document.getElementById('nk-titlebar')) return;
+ var de = document.documentElement; de.classList.add('nk-framed');
+ var st = document.createElement('style');
+ st.textContent = '" + Css + @"';
+ (document.head || de).appendChild(st);
+ var bar = document.createElement('div'); bar.id = 'nk-titlebar'; bar.setAttribute('role','banner');
+ bar.innerHTML = '" + Html.Replace("TITLE", title) + @"';
+ document.body.appendChild(bar);
+ function post(m){ try { window.chrome.webview.postMessage(m); } catch(e){} }
+ bar.querySelector('[data-a=min]').onclick = function(){ post('min'); };
+ bar.querySelector('[data-a=max]').onclick = function(){ post('max'); };
+ bar.querySelector('[data-a=close]').onclick = function(){ post('close'); };
+ try { window.chrome.webview.addEventListener('message', function(e){ de.classList.toggle('nk-max', e.data === 'maximized'); }); } catch(e){}
+ de.classList.add('nk-max');
+}
+if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();";
+    }
+
+    const string Css =
+        "html.nk-framed body{padding-top:34px!important;box-sizing:border-box!important}" +
+        "html.nk-framed .office{height:100%!important}" +
+        "html.nk-framed .owner-view-gate{min-height:calc(100vh - 34px)!important}" +
+        "#nk-titlebar{position:fixed;top:0;left:0;right:0;height:34px;z-index:2147483000;display:flex;align-items:center;background:#fff;" +
+        "border-bottom:1px solid #eceef4;font:600 13px Inter,Segoe UI,system-ui,sans-serif;color:#1a1446;app-region:drag;-webkit-app-region:drag;user-select:none}" +
+        "#nk-titlebar .nk-t{display:flex;align-items:center;gap:8px;padding-left:12px;flex:1;min-width:0}" +
+        "#nk-titlebar .nk-t svg{width:18px;height:18px}" +
+        "#nk-titlebar button{app-region:no-drag;-webkit-app-region:no-drag;width:46px;height:34px;border:0;background:transparent;color:#45556a;" +
+        "display:inline-flex;align-items:center;justify-content:center;cursor:default;transition:background .12s}" +
+        "#nk-titlebar button:hover{background:#f1f2f7;color:#1a1446}" +
+        "#nk-titlebar button.nk-x:hover{background:#c42b1c;color:#fff}" +
+        "#nk-titlebar .nk-r{display:none}html.nk-max #nk-titlebar .nk-r{display:block}html.nk-max #nk-titlebar .nk-m{display:none}" +
+        "@media print{#nk-titlebar{display:none}html.nk-framed body{padding-top:0!important}}";
+
+    const string Html =
+        "<div class=\"nk-t\"><svg viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"32\" fill=\"#1a1446\"/>" +
+        "<path d=\"M15 28C15 44 22 50 32 50C42 50 49 44 49 28\" fill=\"none\" stroke=\"#fff\" stroke-width=\"7\" stroke-linecap=\"round\"/>" +
+        "<circle cx=\"32\" cy=\"22\" r=\"5.5\" fill=\"#f5a623\"/></svg><span>TITLE</span></div>" +
+        "<button type=\"button\" data-a=\"min\" title=\"Minimize\" aria-label=\"Minimize\"><svg width=\"10\" height=\"10\" viewBox=\"0 0 10 10\"><path d=\"M0 5h10\" stroke=\"currentColor\"/></svg></button>" +
+        "<button type=\"button\" data-a=\"max\" title=\"Maximize\" aria-label=\"Maximize or restore\"><svg class=\"nk-m\" width=\"10\" height=\"10\" viewBox=\"0 0 10 10\"><rect x=\".5\" y=\".5\" width=\"9\" height=\"9\" fill=\"none\" stroke=\"currentColor\"/></svg>" +
+        "<svg class=\"nk-r\" width=\"10\" height=\"10\" viewBox=\"0 0 10 10\"><rect x=\".5\" y=\"2.5\" width=\"7\" height=\"7\" fill=\"none\" stroke=\"currentColor\"/><path d=\"M2.5 2.5v-2h7v7h-2\" fill=\"none\" stroke=\"currentColor\"/></svg></button>" +
+        "<button type=\"button\" class=\"nk-x\" data-a=\"close\" title=\"Close\" aria-label=\"Close\"><svg width=\"10\" height=\"10\" viewBox=\"0 0 10 10\"><path d=\"M0 0l10 10M10 0L0 10\" stroke=\"currentColor\"/></svg></button>";
 }

@@ -12,6 +12,7 @@ import { Munshi } from './munshi.tsx';
 import { WhatsApp } from './whatsapp.tsx';
 import { Expiry, Movements, Products } from './stock.tsx';
 import type { PageProps } from './ui.tsx';
+import { NavIcon } from './icons.tsx';
 
 const LABEL_UR: Record<string, string> = {"dashboard": "ڈیش بورڈ", "pos": "نئی فروخت", "munshi": "منشی", "invoices": "فروخت اور بل", "customers": "گاہک اور ادھار", "whatsapp": "واٹس ایپ یاد دہانیاں", "shifts": "شفٹیں", "products": "ادویات اور اسٹاک", "expiry": "میعاد", "counts": "اسٹاک گنتی", "movements": "اسٹاک کی آمد و رفت", "suppliers": "سپلائرز", "purchases": "خریداری", "expenses": "اخراجات", "accounts": "حسابات", "reports": "رپورٹس", "approvals": "منظوریاں اور الرٹس", "team": "عملہ", "settings": "ترتیبات"};
 const GROUP_LABEL_UR: Record<string, string> = {"Overview": "جائزہ", "Sales": "فروخت", "Inventory": "اسٹاک", "Purchasing": "خریداری", "Money": "رقم", "Admin": "انتظام"};
@@ -84,7 +85,16 @@ export function Office(props: AppProps & { session: Session; onOpenPos: () => vo
   const L = (n: NavItem) => (ur ? LABEL_UR[n.key] ?? n.label : n.label);
   const G = (g: string) => (ur ? GROUP_LABEL_UR[g] ?? g : g);
   const current = NAV_HERE.find((n) => n.key === page) ?? NAV_HERE[0]!;
-  const groups = [...new Set(NAV_HERE.map((n) => n.group))];
+  const SIDE = NAV_HERE.filter((n) => n.key !== 'pos'); // New sale lives in the top bar (and F2)
+  const groups = [...new Set(SIDE.map((n) => n.group))];
+  const [folded, setFolded] = useState<Record<string, boolean>>(() => {
+    try { return JSON.parse(localStorage.getItem('nuskha.office.folded') ?? '{}'); } catch { return {}; }
+  });
+  const fold = (g: string) => setFolded((f) => {
+    const next = { ...f, [g]: !f[g] };
+    try { localStorage.setItem('nuskha.office.folded', JSON.stringify(next)); } catch { /* private window */ }
+    return next;
+  });
   return (
     <div className={`office${collapsed ? ' collapsed' : ''}${props.viewOnly ? (props.viewOnly.readOnly === false ? ' remote' : ' view-only') : ''}`}>
       <aside className="sidebar" aria-label="Main menu">
@@ -93,15 +103,19 @@ export function Office(props: AppProps & { session: Session; onOpenPos: () => vo
             <span className="brand-mark">N</span>
             {!collapsed && <span className="brand-name">Nuskha</span>}
           </button>
-          <button type="button" className="icon-btn collapse-btn" aria-label={collapsed ? 'Expand menu' : 'Collapse menu'} onClick={() => setCollapsed((c) => !c)}>{collapsed ? '»' : '«'}</button>
+          <button type="button" className="icon-btn collapse-btn" aria-label={collapsed ? 'Expand menu' : 'Collapse menu'} onClick={() => setCollapsed((c) => !c)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden style={{ transform: collapsed ? 'rotate(180deg)' : undefined }}><path d="M15 6l-6 6 6 6" /></svg></button>
         </div>
         <nav>
           {groups.map((g) => (
             <div key={g} className="nav-group">
-              {!collapsed && <div className="nav-group-label">{G(g)}</div>}
-              {NAV_HERE.filter((n) => n.group === g).map((n) => (
+              {!collapsed && (
+                <button type="button" className="nav-group-label" aria-expanded={!folded[g] || current.group === g} onClick={() => fold(g)}>
+                  {G(g)}<span className="nav-chevron" aria-hidden>›</span>
+                </button>
+              )}
+              {(collapsed || !folded[g] || current.group === g) && SIDE.filter((n) => n.group === g).map((n) => (
                 <button key={n.key} type="button" title={L(n)} className={`nav-item${page === n.key ? ' on' : ''}${n.soon ? ' soon' : ''}`} onClick={() => go(n.key)}>
-                  <span className="nav-icon" aria-hidden>{n.icon}</span>
+                  <span className="nav-icon" aria-hidden><NavIcon name={n.key} /></span>
                   {!collapsed && <span className="nav-label">{L(n)}</span>}
                   {!collapsed && n.soon && <span className="nav-soon">next</span>}
                 </button>
@@ -121,7 +135,7 @@ export function Office(props: AppProps & { session: Session; onOpenPos: () => vo
             <span aria-hidden>⌕</span> Search or jump to… <kbd>Ctrl K</kbd>
           </button>
           <button type="button" className="link-btn" onClick={props.onToggleLang}>{props.lang === 'ur' ? 'English' : 'اردو'}</button>
-          {!props.viewOnly && <button type="button" className="btn primary" onClick={props.onOpenPos}>New sale</button>}
+          {!props.viewOnly && <button type="button" className="btn primary new-sale" onClick={props.onOpenPos}><NavIcon name="pos" /> New sale <kbd>F2</kbd></button>}
         </header>
         <main className="office-content">
           {props.viewOnly?.banner}
@@ -177,7 +191,7 @@ function CommandPalette(props: { onPick: (key: string) => void; onClose: () => v
         <ul>
           {hits.map((n, j) => (
             <li key={n.key} className={j === i ? 'on' : ''} onMouseEnter={() => setI(j)} onMouseDown={() => props.onPick(n.key)}>
-              <span className="nav-icon" aria-hidden>{n.icon}</span>{n.label}<span className="muted small palette-group">{n.group}</span>
+              <span className="nav-icon" aria-hidden><NavIcon name={n.key} /></span>{n.label}<span className="muted small palette-group">{n.group}</span>
             </li>
           ))}
         </ul>

@@ -60,10 +60,6 @@
       </div>
       <div class="slow">Still opening… the shop computer may be starting up.</div>
     </div>
-    <script>
-      // Only if opening takes unusually long, say so (feedback without noise).
-      window.__splashSlow = setTimeout(function () { var s = document.getElementById('splash'); if (s) s.classList.add('slow'); }, 7000);
-    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

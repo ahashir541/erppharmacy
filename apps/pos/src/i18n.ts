@@ -47,7 +47,7 @@ const en = {
   'pos.items': 'Items',
   'pos.subtotal': 'Subtotal',
   'pos.line_discounts': 'Discounts',
-  'pos.bill_discount': 'Bill discount (Rs) · F7',
+  'pos.bill_discount': 'Bill discount · F7',
   'pos.rounding': 'Rounding',
   'pos.payment_method': 'Payment · Ctrl+M',
   'pos.cash_received': 'Cash received · F10',
@@ -83,12 +83,24 @@ const en = {
   'pos.shortcuts': 'F2 search · F3 qty · F4 customer · F5 price · F6 disc % · F7 bill disc · F8 hold · F9 held · F10 cash · F12 pay · Ctrl+U unit · Ctrl+M method · Ctrl+Del remove · ↑↓ item',
   'pos.bank_transfer': 'Bank transfer',
   'pos.language': 'اردو',
+  'pos.keys': 'Keys',
+  'pos.keys_title': 'Keyboard shortcuts',
+  'pos.added': '{name} added',
+  'pos.removed': '{name} removed from the bill',
+  'pos.cleared': 'Bill cleared',
+  'pos.undo': 'Undo',
+  'pos.expires_soon': '{name} expires in {n} days. Check the date before selling.',
+  'pos.expires_today': '{name} expires today. Check the date before selling.',
+  'pos.exact': 'Exact',
+  'pos.exact_hint': 'Empty = exact amount',
+  'pos.practice': 'Practice data',
+  'pos.disc_mode': 'Discount in Rs or %',
 } as const;
 
 export type PosKey = keyof typeof en;
 
 const ur: Record<PosKey, string> = {
-  'pos.loading': 'میڈ فلو شروع ہو رہا ہے…',
+  'pos.loading': 'نسخہ شروع ہو رہا ہے…',
   'pos.demo': 'ڈیمو فارمیسی — اس براؤزر میں مشق کا ڈیٹا',
   'pos.who': 'کون فروخت کر رہا ہے؟',
   'pos.pin_for': '{name} کا پن',
@@ -132,7 +144,7 @@ const ur: Record<PosKey, string> = {
   'pos.items': 'اشیاء',
   'pos.subtotal': 'ذیلی کل',
   'pos.line_discounts': 'رعایت',
-  'pos.bill_discount': 'بل پر رعایت (روپے) · F7',
+  'pos.bill_discount': 'بل پر رعایت · F7',
   'pos.rounding': 'گول کرنا',
   'pos.payment_method': 'ادائیگی · Ctrl+M',
   'pos.cash_received': 'وصول شدہ نقدی · F10',
@@ -168,6 +180,18 @@ const ur: Record<PosKey, string> = {
   'pos.shortcuts': 'F2 تلاش · F3 مقدار · F4 گاہک · F5 قیمت · F6 رعایت % · F7 بل رعایت · F8 روکیں · F9 روکے ہوئے · F10 نقدی · F12 ادائیگی · Ctrl+U یونٹ · Ctrl+M طریقہ · Ctrl+Del ہٹائیں',
   'pos.bank_transfer': 'بینک ٹرانسفر',
   'pos.language': 'English',
+  'pos.keys': 'کیز',
+  'pos.keys_title': 'کی بورڈ شارٹ کٹس',
+  'pos.added': '{name} شامل ہو گئی',
+  'pos.removed': '{name} بل سے ہٹا دی گئی',
+  'pos.cleared': 'بل صاف کر دیا گیا',
+  'pos.undo': 'واپس لائیں',
+  'pos.expires_soon': '{name} کی میعاد {n} دن میں ختم ہو رہی ہے۔ بیچنے سے پہلے تاریخ دیکھیں۔',
+  'pos.expires_today': '{name} کی میعاد آج ختم ہو رہی ہے۔ بیچنے سے پہلے تاریخ دیکھیں۔',
+  'pos.exact': 'پوری رقم',
+  'pos.exact_hint': 'خالی = پوری رقم',
+  'pos.practice': 'مشق کا ڈیٹا',
+  'pos.disc_mode': 'رعایت روپے یا فیصد میں',
 };
 
 export const POS_MESSAGES: Record<Lang, Record<PosKey, string>> = { en, ur };

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Receipt } from '../backend/types.ts';
 import { receiptData } from '../screens/Dialogs.tsx';
 import { ReceiptView } from '../screens/ReceiptView.tsx';
-import { SalesTrend } from './extras.tsx';
+import { NavIcon } from './icons.tsx';
 import { WhatsAppToday } from './whatsapp.tsx';
 import { csvButton, DateRange, dateOf, Modal, money, PageHead, Stat, Table, timeOf, useLoad, type Col, type PageProps } from './ui.tsx';
 
@@ -22,57 +22,170 @@ interface Dash {
   cash_short_over_month?: Array<{ staff: string; variance: number; closings: number }>;
 }
 
-const change = (bp: number | null | undefined) => (bp === null || bp === undefined ? 'no earlier sales' : `${bp >= 0 ? '▲' : '▼'} ${Math.abs(bp / 100).toFixed(1)}% vs before`);
+/** % change pill: green up, red down, nothing when there is nothing to compare with. */
+function ChangePill(props: { bp: number | null | undefined; light?: boolean | undefined }) {
+  if (props.bp === null || props.bp === undefined) return <span className={`kpi-pill none${props.light ? ' light' : ''}`} title="Nothing earlier to compare with" aria-hidden>—</span>;
+  const up = props.bp >= 0;
+  return <span className={`kpi-pill ${up ? 'up' : 'down'}${props.light ? ' light' : ''}`} title="Compared with the same time before">{up ? '+' : '−'}{Math.abs(props.bp / 100).toFixed(1)}%</span>;
+}
+
+function Kpi(props: { label: string; value: string; sub: string; icon: string; bp?: number | null | undefined; hero?: boolean; onClick?: () => void }) {
+  return (
+    <button type="button" className={`kpi${props.hero ? ' hero' : ''}`} onClick={props.onClick} disabled={!props.onClick}
+            aria-label={`${props.label}: ${props.value}. ${props.sub}${props.bp !== undefined && props.bp !== null ? `, ${props.bp >= 0 ? 'up' : 'down'} ${Math.abs(props.bp / 100).toFixed(1)}%` : ''}`}>
+      <span className="kpi-top">
+        <span className="kpi-icon"><NavIcon name={props.icon} /></span>
+        {props.bp !== undefined && <ChangePill bp={props.bp} light={props.hero} />}
+      </span>
+      <span className="kpi-label">{props.label}</span>
+      <span className="kpi-value">{props.value}</span>
+      <span className="kpi-sub">{props.sub}</span>
+    </button>
+  );
+}
+
+const bills = (n: number) => `${n} bill${n === 1 ? '' : 's'}`;
+const RING = ['#1a1446', '#5b52c9', '#f5a623'];
+
+/** Top medicines this month as rings: each ring is that medicine's share of the month's sales. */
+function TopRings(props: { items: Dash['top_products']; monthSales: number; bills: number; go: (k: string) => void }) {
+  const top = props.items.slice(0, 3);
+  const total = Math.max(1, props.monthSales);
+  return (
+    <section className="panel dash-card rings-card" aria-label="Top medicines this month">
+      <div className="dash-head"><div><div className="dash-title">Top medicines</div><div className="muted small">Share of this month's sales</div></div>
+        <button type="button" className="link-btn small" onClick={() => props.go('products')}>All →</button></div>
+      {top.length === 0 ? <div className="empty">No sales this month yet. Make a sale on the POS.</div> : (
+        <>
+          <div className="rings">
+            <svg viewBox="0 0 200 200" role="img" aria-label={top.map((t) => `${t.name} ${Math.round((Number(t.sales) / total) * 100)}%`).join(', ')}>
+              {top.map((t, i) => {
+                const r = 84 - i * 20;
+                const c = 2 * Math.PI * r;
+                const share = Math.min(1, Number(t.sales) / total);
+                return (
+                  <g key={t.name} transform="rotate(-90 100 100)">
+                    <circle cx="100" cy="100" r={r} fill="none" stroke="#eceef4" strokeWidth="11" />
+                    <circle className="ring-arc" cx="100" cy="100" r={r} fill="none" stroke={RING[i]} strokeWidth="11" strokeLinecap="round"
+                            strokeDasharray={`${Math.max(share * c, 2)} ${c}`} style={{ ['--c' as string]: `${c}`, animationDelay: `${i * 120}ms` }} />
+                  </g>
+                );
+              })}
+            </svg>
+            <div className="rings-center"><strong>{props.bills.toLocaleString('en-PK')}</strong><span>bills this month</span></div>
+          </div>
+          <ul className="ring-legend">
+            {top.map((t, i) => (
+              <li key={t.name}><span className="dot" style={{ background: RING[i] }} /><span className="name" title={t.name}>{t.name}</span>
+                <span className="amt">{money(t.sales).replace(/\.00$/, '')}</span>
+                <span className="kpi-pill up">{Math.round((Number(t.sales) / total) * 100)}%</span></li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Last 7 days of sales: rounded bars, today in navy, a tooltip on the day you point at. */
+function WeekBars(props: PageProps) {
+  const { data } = useLoad(() => props.db.office<Array<{ day: string; sales: number; bills: number }>>('sales_trend', props.today), []);
+  const [hover, setHover] = useState<number | null>(null);
+  if (!data) return <section className="panel dash-card"><div className="skeleton" style={{ height: 230 }} /></section>;
+  const max = Math.max(1, ...data.map((d) => Number(d.sales)));
+  const total = data.reduce((s, d) => s + Number(d.sales), 0);
+  const ticks = [1, 0.75, 0.5, 0.25, 0].map((f) => Math.round((max * f) / 100));
+  return (
+    <section className="panel dash-card" aria-label="Sales in the last 7 days">
+      <div className="dash-head"><div><div className="dash-title">Sales this week</div><div className="muted small">{money(total)} · {bills(data.reduce((s, d) => s + Number(d.bills), 0))} in 7 days</div></div>
+        <span className="legend"><span className="dot" style={{ background: '#1a1446' }} />Today <span className="dot" style={{ background: '#b9b5e6' }} />Other days</span></div>
+      <div className="week-chart">
+        <div className="y-axis" aria-hidden>{ticks.map((t, i) => <span key={i}>{t >= 1000 ? `${Math.round(t / 1000)}k` : t}</span>)}</div>
+        <div className="week-bars">
+          {data.map((d, i) => {
+            const h = Math.round((Number(d.sales) / max) * 100);
+            const today = d.day.slice(0, 10) === props.today;
+            return (
+              <div key={d.day} className="wb-col" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={0}
+                   aria-label={`${dateOf(d.day)}: ${money(d.sales)}, ${d.bills} bills`}>
+                {hover === i && <div className="wb-tip"><span><i style={{ background: '#fff' }} />{money(d.sales).replace(/\.00$/, '')}</span><span><i style={{ background: '#f5a623' }} />{d.bills} bills</span></div>}
+                <div className="wb-track"><div className={`wb-bar${today ? ' today' : ''}`} style={{ height: `${Math.max(h, Number(d.sales) ? 4 : 0)}%`, animationDelay: `${i * 50}ms` }} /></div>
+                <span className="wb-label">{new Date(d.day).toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Money that needs watching, each with a bar to compare their size. */
+function MoneyWatch(props: { data: Dash; go: (k: string) => void }) {
+  const rows = [
+    { label: 'Udhaar to collect', v: Number(props.data.udhaar_receivable ?? 0), icon: 'customers', page: 'customers', color: '#f5a623' },
+    { label: 'Cash in open drawers', v: Number(props.data.cash_in_open_drawers ?? 0), icon: 'expenses', page: 'shifts', color: '#1a1446' },
+    { label: 'Owed to suppliers', v: Number(props.data.supplier_payable ?? 0), icon: 'suppliers', page: 'suppliers', color: '#5b52c9' },
+    { label: 'Expiring in 90 days', v: Number(props.data.expiring_90_days_cost ?? 0), icon: 'expiry', page: 'expiry', color: '#d14343' },
+  ];
+  const max = Math.max(1, ...rows.map((r) => r.v));
+  return (
+    <section className="panel dash-card" aria-label="Money to watch">
+      <div className="dash-head"><div><div className="dash-title">Money to watch</div><div className="muted small">Click one to open it</div></div></div>
+      <ul className="watch">
+        {rows.map((r) => (
+          <li key={r.label}><button type="button" onClick={() => props.go(r.page)}>
+            <span className="kpi-icon small"><NavIcon name={r.icon} /></span>
+            <span className="w-main"><span className="w-label">{r.label}</span>
+              <span className="w-bar"><span style={{ width: `${Math.max((r.v / max) * 100, r.v ? 3 : 0)}%`, background: r.color }} /></span></span>
+            <span className="w-amt">{money(r.v).replace(/\.00$/, '')}</span>
+          </button></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export function Dashboard(props: PageProps) {
   const { data, error } = useLoad(() => props.db.ownerCall<Dash>('owner_dashboard'), []);
   if (error) return <div className="form-error">{error}</div>;
-  if (!data) return <div className="loading-row"><span className="spinner small" /> Loading…</div>;
+  if (!data) return <div className="dash-grid" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="kpi"><span className="skeleton skel-cell" style={{ width: '40%' }} /><span className="skeleton skel-big" /></div>)}</div>;
   const p = data.periods;
+  const hour = new Date().getHours();
+  const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const margin = p.today.margin_bp !== null && p.today.margin_bp !== undefined ? `${(p.today.margin_bp / 100).toFixed(1)}% margin` : 'no sales yet';
   return (
     <>
-      <PageHead title="Dashboard" sub={`Business today, ${dateOf(data.date)}`} />
-      <div className="stats">
-        <Stat label="Sales today" value={money(p.today.sales)} sub={`${p.today.bills} bills · ${change(p.today.change_bp)}`} />
-        <Stat label="Profit today" value={money(p.today.gross_profit)} sub={p.today.margin_bp !== null && p.today.margin_bp !== undefined ? `${(p.today.margin_bp / 100).toFixed(1)}% margin` : ''} tone="good" />
-        <Stat label="This week" value={money(p.week.sales)} sub={change(p.week.change_bp)} />
-        <Stat label="This month" value={money(p.month.sales)} sub={`Profit ${money(p.month.gross_profit)}`} />
-      </div>
-      <div className="stats">
-        <Stat label="Cash in open drawers" value={money(data.cash_in_open_drawers)} />
-        <Stat label="Udhaar to collect" value={money(data.udhaar_receivable)} sub={`Given today ${money(data.udhaar_given_today)} · collected ${money(data.udhaar_collected_today)}`} tone="warn" />
-        <Stat label="Owed to suppliers" value={money(data.supplier_payable)} />
-        <Stat label="Expiring in 90 days (cost)" value={money(data.expiring_90_days_cost)} sub={`Dead stock ${money(data.dead_stock_cost)}`} tone="bad" />
+      <PageHead title="Dashboard" sub={`${hello} · ${new Date(data.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`} />
+      <div className="dash-grid">
+        <div className="kpi-grid">
+          <Kpi hero label="Sales today" value={money(p.today.sales).replace(/\.00$/, '')} sub={`${bills(p.today.bills)} · vs yesterday`} icon="pos" bp={p.today.change_bp} onClick={() => props.go('invoices')} />
+          <Kpi label="Profit today" value={money(p.today.gross_profit).replace(/\.00$/, '')} sub={margin} icon="reports" onClick={() => props.go('reports')} />
+          <Kpi label="This week" value={money(p.week.sales).replace(/\.00$/, '')} sub={`${bills(p.week.bills)} · vs last week`} icon="invoices" bp={p.week.change_bp} onClick={() => props.go('invoices')} />
+          <Kpi label="This month" value={money(p.month.sales).replace(/\.00$/, '')} sub={`Profit ${money(p.month.gross_profit).replace(/\.00$/, '')}`} icon="dashboard" bp={p.month.change_bp} onClick={() => props.go('reports')} />
+        </div>
+        <TopRings items={data.top_products} monthSales={Number(p.month.sales)} bills={p.month.bills} go={props.go} />
+        <WeekBars {...props} />
+        <MoneyWatch data={data} go={props.go} />
       </div>
       <WhatsAppToday {...props} />
-      <SalesTrend {...props} />
-      <div className="grid-2">
-        <section className="panel">
-          <div className="panel-title">Needs attention</div>
-          <ul className="attention">
-            <li><span>Approvals waiting</span><strong>{data.attention.pending_approvals}</strong></li>
-            <li><span>Voids today</span><strong>{data.attention.voids_today}</strong></li>
-            <li><span>Returns today</span><strong>{data.attention.returns_today}</strong></li>
-            <li><span>Discounts given today</span><strong>{money(data.attention.discounts_today)}</strong></li>
-            <li><span>Open flags from offline sales</span><strong>{data.attention.open_flags}</strong></li>
+      <section className="panel dash-card">
+        <div className="dash-head"><div className="dash-title">Needs attention</div></div>
+        <ul className="attention-chips">
+          <li className={data.attention.pending_approvals ? 'warn' : ''}><strong>{data.attention.pending_approvals}</strong><span>approvals waiting</span></li>
+          <li><strong>{data.attention.voids_today}</strong><span>voids today</span></li>
+          <li><strong>{data.attention.returns_today}</strong><span>returns today</span></li>
+          <li><strong>{money(data.attention.discounts_today).replace(/\.00$/, '')}</strong><span>discounts today</span></li>
+          <li className={data.attention.open_flags ? 'warn' : ''}><strong>{data.attention.open_flags}</strong><span>offline flags</span></li>
+        </ul>
+        {data.cash_short_over_month && data.cash_short_over_month.length > 0 && (
+          <ul className="attention" style={{ marginTop: 12 }}>
+            {data.cash_short_over_month.map((s) => (
+              <li key={s.staff}><span>Cash short / over · {s.staff} ({s.closings} closings)</span><strong className={s.variance < 0 ? 'bad-text' : ''}>{money(s.variance)}</strong></li>
+            ))}
           </ul>
-          {data.cash_short_over_month && data.cash_short_over_month.length > 0 && (
-            <>
-              <div className="panel-title" style={{ marginTop: 12 }}>Cash short / over this month</div>
-              <ul className="attention">
-                {data.cash_short_over_month.map((s) => (
-                  <li key={s.staff}><span>{s.staff} ({s.closings} closings)</span><strong className={s.variance < 0 ? 'bad-text' : ''}>{money(s.variance)}</strong></li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-        <section className="panel">
-          <div className="panel-title">Top medicines this month</div>
-          <Table rows={data.top_products} empty="No sales this month yet. Make a sale on the POS."
-                 cols={[{ label: 'Medicine', value: (r) => r.name }, { label: 'Qty', value: (r) => r.qty, num: true }, { label: 'Sales', value: (r) => money(r.sales), num: true }]} />
-        </section>
-      </div>
+        )}
+      </section>
     </>
   );
 }

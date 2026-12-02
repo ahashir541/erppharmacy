@@ -71,3 +71,6 @@ export async function uploadRelease(file: File, version: string, channel: string
   if (!res.ok) throw new HqError(data.error ?? `Upload failed (${res.status})`, res.status);
   return data;
 }
+
+/** A short confirmation at the bottom of the console ("Saved", "Plan changed"). */
+export const notify = (text: string) => window.dispatchEvent(new CustomEvent('hq-toast', { detail: text }));

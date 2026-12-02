@@ -868,5 +868,31 @@ export const SIGNATURES: Record<string, string[]> = {
   ],
   "wa_mirror": [
     "p_phone"
+  ],
+  "platform_update_pharmacy": [
+    "p_tenant",
+    "p"
+  ],
+  "platform_set_plan": [
+    "p_tenant",
+    "p_plan_code",
+    "p_reason"
+  ],
+  "platform_set_trial": [
+    "p_tenant",
+    "p_until",
+    "p_reason"
+  ],
+  "platform_stop_billing": [
+    "p_tenant",
+    "p_reason"
+  ],
+  "platform_clear_tenant_feature": [
+    "p_tenant",
+    "p_feature"
+  ],
+  "save_shop_details": [
+    "p_branch",
+    "p"
   ]
 };

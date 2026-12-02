@@ -693,3 +693,15 @@ main > section.compliance { min-height: 0; }
 
 /* Smooth scrolling on phones: the floating hero pictures stay still on small screens. */
 @media (max-width: 960px) { .devices .laptop, .devices .tablet, .devices .phone { animation: none; } }
+
+/* Mac download + features */
+.mac-card { background: linear-gradient(135deg, #2a2370 0%, #1a1446 100%); }
+.mac-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn-ghost-light { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.5); }
+.btn-ghost-light:hover { background: rgba(255,255,255,.1); }
+.feat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 22px; }
+.feat { display: grid; gap: 6px; padding: 18px 20px; border-radius: 18px; background: #fff; border: 1px solid #e6e8f0; box-shadow: 0 6px 18px rgba(26,20,70,.05); }
+.feat b { color: var(--navy); font-size: 16px; }
+.feat span { color: #45556a; font-size: 14px; line-height: 1.5; }
+.dl-card > div { min-width: 0; }
+@media (max-width: 480px) { .dl-card .btn { width: 100%; white-space: normal; text-align: center; } }

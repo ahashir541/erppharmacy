@@ -1,0 +1,25 @@
+NUSKHA FOR MAC  (version __VERSION__)
+Pharmacy software for Pakistan: billing, stock, expiry, udhaar, WhatsApp reminders, Nuskha AI.
+
+INSTALL (one time, about 1 minute)
+1. Double-click "Install Nuskha".
+2. The first time, the Mac may say it cannot check the developer. That is normal for software
+   outside the App Store:
+     - Right-click (or Control-click) "Install Nuskha" and choose Open, then press Open.
+     - On macOS 15 (Sequoia) and newer: open System Settings → Privacy & Security, scroll down,
+       press "Open Anyway" next to "Install Nuskha", then press Open.
+3. Wait for the message "Nuskha is installed". Nuskha opens by itself.
+
+Now the Nuskha icon is on your Desktop (and in Launchpad). Nuskha starts by itself whenever the
+Mac starts. Your data stays on this Mac and is backed up every night.
+
+FIRST TIME IN NUSKHA
+- Enter your pharmacy name and owner PIN, then your licence key (Settings → Nuskha licence).
+  No key yet? You get 7 days to enter it. Ask Nuskha for your key on WhatsApp.
+
+UPDATE
+- Nuskha updates itself at night. Or download the new Nuskha for Mac and run "Install Nuskha"
+  again: your data, backups and settings are kept.
+
+HELP
+- Email: nuskha.pos@gmail.com

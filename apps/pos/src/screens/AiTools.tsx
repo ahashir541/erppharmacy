@@ -1,6 +1,6 @@
 // Nuskha AI at the counter (premium):
-//   🎤 Bolo  — speak the order ("do patte Panadol, ek ORS"); Nuskha fills the bill.
-//   📷 Parchi — a photo of the prescription; Nuskha reads it and finds each medicine in stock.
+//   🎤 Voice — speak the order ("do patte Panadol, ek ORS"); Nuskha fills the bill.
+//   📷 Prescription — a photo of the prescription; Nuskha reads it and finds each medicine in stock.
 // Nothing goes on the bill until the person at the counter checks the list and presses Add.
 // Fixes made by the pharmacist are remembered, so the reader gets better in this pharmacy.
 import { useEffect, useRef, useState } from 'react';
@@ -70,7 +70,7 @@ export function AiButtons(props: { backend: PosBackend; onLines: (kind: 'voice' 
       const r = await props.backend.ai<{ lines?: AiLine[]; text?: string; notes?: string; doctor?: string; patient?: string }>(kind, payload);
       const lines = r.result.lines ?? [];
       const note = kind === 'voice' ? (r.result.text ? `“${r.result.text}”` : '') : [r.result.doctor && `Dr ${r.result.doctor}`, r.result.patient, r.result.notes].filter(Boolean).join(' · ');
-      if (!lines.length) props.say(kind === 'voice' ? 'Samajh nahi aaya, dobara bolein.' : 'Is parchi se koi dawai nahi parhi ja saki.');
+      if (!lines.length) props.say(kind === 'voice' ? 'Could not understand. Please try again.' : 'No medicine could be read from this prescription.');
       else props.onLines(kind, lines, note);
     } catch (e) { props.say(errorText(e)); } finally { setBusy(null); }
   };
@@ -86,13 +86,13 @@ export function AiButtons(props: { backend: PosBackend; onLines: (kind: 'voice' 
         stream.getTracks().forEach((t) => t.stop());
         setRec(null);
         const blob = new Blob(chunks, { type: r.mimeType || 'audio/webm' });
-        if (blob.size < 2000) { props.say('Awaaz bohat chhoti thi. Button daba kar bolein, phir dobara dabayein.'); return; }
+        if (blob.size < 2000) { props.say('The recording was too short. Press Voice, speak, then press Stop.'); return; }
         await ask('voice', { audio: await blobData(blob) });
       };
       r.start();
       setRec(r);
       window.setTimeout(() => { if (r.state === 'recording') r.stop(); }, 20_000);   // at most 20 seconds
-    } catch { props.say('Microphone nahi mila. Windows Settings → Privacy → Microphone mein Nuskha ko ijazat dein.'); }
+    } catch { props.say('No microphone found. Allow Nuskha in Settings → Privacy → Microphone.'); }
   };
 
   const readPhoto = async (f: File | Blob | null | undefined) => { if (f) await ask('rx', { image: await photoData(f) }); };
@@ -113,11 +113,11 @@ export function AiButtons(props: { backend: PosBackend; onLines: (kind: 'voice' 
 
   return (
     <div className="ai-buttons">
-      <button type="button" className={`ai-btn${rec ? ' live' : ''}`} disabled={busy !== null} onClick={() => void toggleVoice()} title="Bol kar bill banao (Ctrl+Space)">
-        {rec ? '■ Ruk jao' : busy === 'voice' ? '… sun raha hai' : '🎤 Bolo'}
+      <button type="button" className={`ai-btn${rec ? ' live' : ''}`} disabled={busy !== null} onClick={() => void toggleVoice()} title="Speak the order (Ctrl+Space)">
+        {rec ? '■ Stop' : busy === 'voice' ? 'Listening…' : '🎤 Voice'}
       </button>
-      <button type="button" className="ai-btn" disabled={busy !== null || !!rec} onClick={() => fileRef.current?.click()} title="Parchi ki photo (Ctrl+Shift+P, ya photo paste karein)">
-        {busy === 'rx' ? '… parh raha hai' : '📷 Parchi'}
+      <button type="button" className="ai-btn" disabled={busy !== null || !!rec} onClick={() => fileRef.current?.click()} title="Scan a prescription (Ctrl+Shift+P, or paste a photo)">
+        {busy === 'rx' ? 'Reading…' : '📷 Prescription'}
       </button>
       <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void readPhoto(e.target.files?.[0]); e.target.value = ''; }} />
     </div>
@@ -169,34 +169,34 @@ export function AiReview(props: { backend: PosBackend; kind: 'voice' | 'rx'; lin
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <div className="card ai-review">
-        <div className="modal-head"><h2>{props.kind === 'voice' ? '🎤 Jo suna' : '📷 Parchi se'}</h2><button type="button" className="icon-btn" onClick={props.onClose} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>{props.kind === 'voice' ? 'Voice order' : 'Prescription'}</h2><button type="button" className="icon-btn" onClick={props.onClose} aria-label="Close">×</button></div>
         {props.note && <p className="muted small">{props.note}</p>}
-        {!ready ? <p className="muted">Stock mein dhoond raha hoon…</p> : (
+        {!ready ? <p className="muted">Finding in stock…</p> : (
           <table className="table ai-table">
-            <thead><tr><th /><th>{props.kind === 'rx' ? 'Parchi par' : 'Suna'}</th><th>Stock mein</th><th className="num">Qty</th>{props.kind === 'rx' && <th>Khurak</th>}</tr></thead>
+            <thead><tr><th /><th>{props.kind === 'rx' ? 'On prescription' : 'Heard'}</th><th>Match in stock</th><th className="num">Qty</th>{props.kind === 'rx' && <th>Dose</th>}</tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i} className={(r.line.confidence ?? 1) < 0.5 ? 'unsure' : ''}>
                   <td><input type="checkbox" checked={r.on} disabled={!r.product} onChange={(e) => set(i, { on: e.target.checked })} /></td>
-                  <td><b>{r.line.read || r.line.name}</b>{(r.line.confidence ?? 1) < 0.5 && <div className="warn-text small">Saaf nahi parha, check karein</div>}</td>
+                  <td><b>{r.line.read || r.line.name}</b>{(r.line.confidence ?? 1) < 0.5 && <div className="warn-text small">Unclear, please check</div>}</td>
                   <td>
                     <select value={r.product?.product_id ?? ''} onChange={(e) => { const p = r.options.find((o) => o.product_id === e.target.value) ?? null; set(i, { product: p, on: !!p, unitId: p ? unitFor(p, r.line.unit) : null }); }}>
-                      <option value="">— nahi mila —</option>
-                      {r.options.map((o) => <option key={o.product_id} value={o.product_id}>{o.name}{o.strength ? ` ${o.strength}` : ''}{o.stock_base <= 0 ? ' (stock khatam)' : ''}</option>)}
+                      <option value="">— not found —</option>
+                      {r.options.map((o) => <option key={o.product_id} value={o.product_id}>{o.name}{o.strength ? ` ${o.strength}` : ''}{o.stock_base <= 0 ? ' (out of stock)' : ''}</option>)}
                     </select>
-                    <input className="ai-find" placeholder="Doosri dawai dhoondein" value={r.q} onChange={(e) => void research(i, e.target.value)} />
+                    <input className="ai-find" placeholder="Search another medicine" value={r.q} onChange={(e) => void research(i, e.target.value)} />
                   </td>
                   <td className="num"><input className="num" inputMode="numeric" value={r.qty} onChange={(e) => set(i, { qty: Math.max(1, Number(e.target.value) || 1) })} /></td>
-                  {props.kind === 'rx' && <td className="small">{[r.line.dose, r.line.days ? `${r.line.days} din` : ''].filter(Boolean).join(' · ')}</td>}
+                  {props.kind === 'rx' && <td className="small">{[r.line.dose, r.line.days ? `${r.line.days} days` : ''].filter(Boolean).join(' · ')}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
         )}
-        <p className="muted small">Nuskha AI madad karta hai, faisla pharmacist ka hai. Har line check kar ke Add dabayein.</p>
+        <p className="muted small">Nuskha AI suggests; the pharmacist decides. Check each line, then add to the bill.</p>
         <div className="row-actions">
           <button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button>
-          <button type="button" className="btn primary" disabled={!ready || !rows.some((r) => r.on && r.product)} onClick={add}>Bill mein daalo</button>
+          <button type="button" className="btn primary" disabled={!ready || !rows.some((r) => r.on && r.product)} onClick={add}>Add to bill</button>
         </div>
       </div>
     </div>

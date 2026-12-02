@@ -42,39 +42,17 @@ function header() {
     <div class="wrap">
       <a class="logo" href="/" aria-label="Nuskha home"><img src="/img/icon-192.png" alt="" width="42" height="42"><b>Nuskha</b></a>
       <nav class="mainnav" aria-label="Main">
-        <div class="dd"><button type="button" aria-expanded="false">Products</button>
-          <div class="dd-menu">
-            <a href="/features.html"><b>All features</b><span>Every screen, explained</span></a>
-            <a href="/features.html#stock"><b>Inventory &amp; Purchases</b><span>Stock, batches, expiry, suppliers</span></a>
-            <a href="/features.html#pos"><b>Billing &amp; POS</b><span>Fast counter billing</span></a>
-            <a href="/features.html#udhaar"><b>Udhaar Ledger</b><span>Customer and supplier credit</span></a>
-            <a href="/features.html#reports"><b>Reports</b><span>Sales, profit, cash</span></a>
-            <a href="/#two-ways"><b>Nuskha Local</b><span>On your shop PC, works offline day to day</span></a>
-            <a href="/#two-ways"><b>Nuskha Cloud</b><span>In your browser, open it from anywhere</span></a>
-          </div></div>
-        <div class="dd"><button type="button" aria-expanded="false">Services</button>
-          <div class="dd-menu">
-            <a href="/install.html"><b>Install guide</b><span>Windows and Mac, step by step</span></a>
-            <a href="/download.html"><b>Download</b><span>NuskhaSetup.exe for Windows</span></a>
-            <a href="/#request-demo" data-demo><b>Data import</b><span>Bring your medicine list from Excel</span></a>
-            <a href="/#request-demo" data-demo><b>Staff training</b><span>Get your team selling on day one</span></a>
-          </div></div>
-        <div class="dd"><button type="button" aria-expanded="false">Company</button>
-          <div class="dd-menu">
-            <a href="/about.html"><b>About</b><span>Who we are</span></a>
-            <a href="/about.html#vision"><b>Vision &amp; Mission</b><span>What we are building</span></a>
-            <a href="/about.html#team"><b>Our Team</b><span>Meet the founder</span></a>
-            <a href="/release-notes.html"><b>Release Notes</b><span>What's new in Nuskha</span></a>
-          </div></div>
         <a href="/features.html">Features</a>
-        <a href="/blog/">Blog</a>
         <a href="/download.html">Download</a>
+        <a href="/install.html">Install guide</a>
+        <a href="/blog/">Blog</a>
+        <a href="/about.html">About</a>
         <a href="/#contact">Contact</a>
       </nav>
       <div class="head-actions">
         <button class="icon-btn" type="button" id="search-toggle" aria-label="Search the blog" aria-expanded="false">${ICON.search}</button>
         <a class="login-btn js-login" href="/login.html" title="Login to your pharmacy">Pharmacy Login</a>
-        <a class="btn btn-navy" href="#request-demo" data-demo>Request a Demo</a>
+        <a class="btn btn-amber head-dl" href="/download.html">Download free</a>
         <button class="icon-btn burger" type="button" id="burger" aria-label="Menu" aria-expanded="false">${ICON.menu}</button>
       </div>
     </div>
@@ -95,7 +73,7 @@ function footer() {
       <div class="cols">
         <div style="display:grid;gap:14px;align-content:start">
           <a class="logo" href="/"><img src="/img/icon-192.png" alt="" width="42" height="42"><b>Nuskha</b></a>
-          <p>Pharmacy management software for Pakistan. Billing, stock, expiry and udhaar. Nuskha Local works offline day to day; Nuskha Cloud runs in your browser.</p>
+          <p>Pharmacy software for Pakistan. Windows, Mac and cloud.</p>
           <ul>
             <li data-needs="phone">Phone: <a href="tel:${SITE.phone.replace(/\s/g, '')}">${SITE.phone}</a></li>
             <li data-needs="email">Email: ${/^\[/.test(SITE.email) ? SITE.email : `<a href="mailto:${SITE.email}">${SITE.email}</a>`}</li>
@@ -103,13 +81,11 @@ function footer() {
           </ul>
         </div>
         <div><h4>Products</h4><ul>
-          <li><a href="/features.html">All features</a></li><li><a href="/features.html#stock">Inventory &amp; Purchases</a></li>
-          <li><a href="/features.html#pos">Billing &amp; POS</a></li><li><a href="/features.html#udhaar">Udhaar Ledger</a></li><li><a href="/features.html#reports">Reports</a></li><li><a href="/#two-ways">Nuskha Local &amp; Cloud</a></li></ul></div>
+          <li><a href="/features.html">All features</a></li><li><a href="/#ai">Nuskha AI</a></li><li><a href="/#two-ways">Local &amp; Cloud</a></li><li><a href="/release-notes.html">What's new</a></li></ul></div>
         <div><h4>Services</h4><ul>
-          <li><a href="/download.html">Download</a></li><li><a href="/install.html">Install guide</a></li><li><a href="#request-demo" data-demo>Data import</a></li>
-          <li><a href="#request-demo" data-demo>Staff training</a></li><li><a href="/login.html">Login to your pharmacy</a></li></ul></div>
+          <li><a href="/download.html">Download</a></li><li><a href="/install.html">Install guide</a></li><li><a href="/guide.html">Using Nuskha</a></li><li><a href="#request-demo" data-demo>Request a demo</a></li><li><a href="/login.html">Pharmacy login</a></li></ul></div>
         <div><h4>Company</h4><ul>
-          <li><a href="/about.html">About</a></li><li><a href="/about.html#team">Our Team</a></li><li><a href="/release-notes.html">Release Notes</a></li><li><a href="/blog/">Blog</a></li></ul>
+          <li><a href="/about.html">About</a></li><li><a href="/blog/">Blog</a></li></ul>
           <p data-needs-social style="margin-top:14px">${social}</p></div>
       </div>
       <div class="bottom"><span>© ${new Date().getFullYear()} Nuskha. All rights reserved.</span><span>Made for pharmacies in Pakistan</span></div>
@@ -261,10 +237,19 @@ function demoForm() {
 function shots() {
   document.querySelectorAll('[data-tabs]').forEach((box) => {
     const tabs = box.querySelectorAll('[role=tab]');
-    tabs.forEach((t) => t.addEventListener('click', () => {
-      tabs.forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+    const pick = (t, focus) => {
+      tabs.forEach((x) => { x.setAttribute('aria-selected', String(x === t)); x.tabIndex = x === t ? 0 : -1; });
       box.querySelectorAll('[data-shot]').forEach((img) => { img.hidden = img.dataset.shot !== t.dataset.target; });
-    }));
+      if (focus) t.focus();
+    };
+    tabs.forEach((t, i) => {
+      t.tabIndex = t.getAttribute('aria-selected') === 'true' ? 0 : -1;
+      t.addEventListener('click', () => pick(t));
+      t.addEventListener('keydown', (e) => {
+        const n = ['ArrowDown', 'ArrowRight'].includes(e.key) ? 1 : ['ArrowUp', 'ArrowLeft'].includes(e.key) ? -1 : 0;
+        if (n) { e.preventDefault(); pick(tabs[(i + n + tabs.length) % tabs.length], true); }
+      });
+    });
   });
 }
 
@@ -289,7 +274,7 @@ function motion() {
   document.documentElement.classList.add('js-motion');
   // Scroll reveal, staggered inside each row of cards.
   const groups = ['.sec-head', '.pain', '.feature', '.trust > div', '.post', '.pill', '.acc details', '.split > .copy', '.cloud-art', '.way', '.ways-note', '.fcard', '.comp > div', '.vm-card', '.values > div', '.founder',
-    '.dl-card', '.article > *', '.login-cards > div', '.checks li', '.lead.center'];
+    '.dl-card', '.n-card', '.n-way', '.n-trust li', '.dl-box', '.g-card', '.article > *', '.login-cards > div', '.checks li', '.lead.center'];
   const items = new Set();
   groups.forEach((sel) => document.querySelectorAll(`main ${sel}`).forEach((el) => {
     if (el.closest('.hero')) return;

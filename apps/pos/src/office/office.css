@@ -551,3 +551,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .global-search { min-width: 0; white-space: nowrap; overflow: hidden; }
 .global-search kbd { flex: none; }
 @media (max-width: 1200px) { .global-search kbd { display: none; } }
+
+/* Phone: full amounts on the dashboard cards, and room in the top bar (phones zoom with two fingers). */
+@media (max-width: 640px) {
+  .kpi { padding: 14px 14px; border-radius: 18px; }
+  .kpi-value { font-size: clamp(18px, 5.6vw, 26px); }
+  .kpi-top { margin-bottom: 4px; }
+  .office-top .size-ctl { display: none; }
+  .office-top .new-sale { white-space: nowrap; }
+  .office-top .new-sale kbd { display: none; }
+}

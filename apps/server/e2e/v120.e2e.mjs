@@ -101,31 +101,31 @@ try {
   await page.getByRole('button', { name: 'New sale' }).last().click();
   await page.getByLabel('Opening cash (Rs)').fill('5000');
   await page.getByRole('button', { name: 'Open shift' }).click();
-  await page.getByRole('button', { name: /Bolo/ }).waitFor({ timeout: 20_000 });
-  await page.getByRole('button', { name: /Bolo/ }).click();
+  await page.getByRole('button', { name: /Voice/ }).waitFor({ timeout: 20_000 });
+  await page.getByRole('button', { name: /Voice/ }).click();
   await page.waitForTimeout(1500);
-  await page.getByRole('button', { name: /Ruk jao/ }).click();
-  await page.getByRole('heading', { name: /Jo suna/ }).waitFor({ timeout: 15_000 });
-  await page.getByText('Stock mein dhoond raha hoon').waitFor({ state: 'detached', timeout: 15_000 });
+  await page.getByRole('button', { name: /Stop/ }).click();
+  await page.getByRole('heading', { name: /Voice order/ }).waitFor({ timeout: 15_000 });
+  await page.getByText('Finding in stock').waitFor({ state: 'detached', timeout: 15_000 });
   const voiceRows = await page.locator('.ai-table tbody tr').count();
   check('voice: what was heard is listed and matched to stock', voiceRows === 2 && (await page.locator('.ai-table select').first().inputValue()) !== '', `${voiceRows} lines`);
   if (shots) await page.screenshot({ path: path.join(shots, '120-voice-review.png') });
-  await page.getByRole('button', { name: 'Bill mein daalo' }).click();
+  await page.getByRole('button', { name: 'Add to bill' }).click();
   await page.locator('.cart .cart-row').nth(1).waitFor({ timeout: 10_000 }).catch(() => {});
   const billRows = await page.locator('.cart > .cart-row, .cart .cart-line, .cart [data-line]').count();
   check('voice: lines go on the bill', billRows >= 2, `${billRows} lines on the bill`);
 
   // ---- Counter: prescription photo ----
   await page.locator('.ai-buttons input[type=file]').setInputFiles(photo);
-  await page.getByRole('heading', { name: /Parchi se/ }).waitFor({ timeout: 15_000 });
-  await page.getByText('Stock mein dhoond raha hoon').waitFor({ state: 'detached', timeout: 15_000 });
-  check('rx: unclear line is marked and left unticked', await page.getByText('Saaf nahi parha, check karein').isVisible()
+  await page.getByRole('heading', { name: /^Prescription$/ }).waitFor({ timeout: 15_000 });
+  await page.getByText('Finding in stock').waitFor({ state: 'detached', timeout: 15_000 });
+  check('rx: unclear line is marked and left unticked', await page.getByText('Unclear, please check').isVisible()
     && !(await page.locator('.ai-table tbody tr').nth(1).locator('input[type=checkbox]').isChecked()));
   check('rx: Brufen 400 matched to the 400 mg tablet', /400/i.test(await page.locator('.ai-table tbody tr').first().locator('select option:checked').innerText()) && !/SUSP/i.test(await page.locator('.ai-table tbody tr').first().locator('select option:checked').innerText()),
     await page.locator('.ai-table tbody tr').first().locator('select option:checked').innerText());
-  check('rx: dose shown in plain words', await page.getByText(/three times a day after meals · 5 din/).isVisible());
+  check('rx: dose shown in plain words', await page.getByText(/three times a day after meals · 5 days/).isVisible());
   if (shots) await page.screenshot({ path: path.join(shots, '120-rx-review.png') });
-  await page.getByRole('button', { name: 'Bill mein daalo' }).click();
+  await page.getByRole('button', { name: 'Add to bill' }).click();
   await page.waitForTimeout(1500);
   check('rx: confirmed line is remembered for next time', learned.some((l) => (l.lines ?? []).some((x) => x.read === 'Brufn 400')), JSON.stringify(learned).slice(0, 100));
   check('no errors in the browser', problems.length === 0, problems.join(' | '));

@@ -907,5 +907,15 @@ export const SIGNATURES: Record<string, string[]> = {
   ],
   "delete_incentive": [
     "p_id"
+  ],
+  "update_staff": [
+    "p_user",
+    "p_full_name",
+    "p_phone"
+  ],
+  "set_staff_role": [
+    "p_user",
+    "p_role",
+    "p_branch"
   ]
 };

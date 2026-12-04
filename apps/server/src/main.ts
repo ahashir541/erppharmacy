@@ -78,7 +78,7 @@ async function main() {
     fs.rmSync(eraseMark, { force: true });
   }
   log(`Nuskha Local ${VERSION} starting · data ${cfg.data}`);
-  const { server, ready } = await claimPort(cfg.port, 'Nuskha is starting, one moment…', log);
+  const { server, ready } = await claimPort(cfg.port, 'Nuskha is starting, one moment…', log, cfg.public);
   const db: PGlite = await openDatabase(cfg.data, cfg.sql, log);
   const bkey = backupKey(home);
   const licence = new Licence(db, cfg.hqUrl, VERSION, log);

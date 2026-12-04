@@ -51,11 +51,12 @@ export function Approvals(props: PageProps) {
 }
 
 // ---- Team ------------------------------------------------------------------------------------
-interface Member { id: string; full_name: string; kind: string; status: string; phone: string | null; roles: string | null; has_pin: boolean; last_seen: string | null }
+interface Member { id: string; full_name: string; kind: string; status: string; phone: string | null; roles: string | null; has_pin: boolean; last_seen: string | null; role_id?: string | null; all_branches?: boolean | null }
 
 export function Team(props: PageProps) {
   const [adding, setAdding] = useState(false);
   const [pinFor, setPinFor] = useState<Member | null>(null);
+  const [editing, setEditing] = useState<Member | null>(null);
   const [tab, setTab] = useState<'staff' | 'roles'>('staff');
   const { data, error, reload } = useLoad(() => props.db.office<Member[]>('team'), []);
   const toggle = async (m: Member) => {
@@ -81,11 +82,13 @@ export function Team(props: PageProps) {
         { label: '', value: (r) => (
           <div className="row-actions">
             {/* The owner needs a PIN too, to sell at a counter; only staff can be disabled. */}
+            {r.kind !== 'owner' && <button type="button" className="btn small-btn" onClick={() => setEditing(r)}>Edit</button>}
             <button type="button" className="btn small-btn" onClick={() => setPinFor(r)}>{r.has_pin ? 'Change PIN' : 'Set PIN'}</button>
             {r.kind !== 'owner' && <button type="button" className={`btn small-btn${r.status === 'active' ? ' danger' : ''}`} onClick={() => void toggle(r)}>{r.status === 'active' ? 'Disable' : 'Enable'}</button>}
           </div>) },
       ]} />}
       {adding && <AddStaff {...props} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
+      {editing && <EditStaff {...props} member={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
       {pinFor && <SetPin {...props} member={pinFor} onClose={() => setPinFor(null)} onSaved={() => { setPinFor(null); reload(); }} />}
     </>
   );
@@ -114,6 +117,34 @@ function AddStaff(props: PageProps & { onClose: () => void; onSaved: () => void 
         <label className="check span-2"><input type="checkbox" checked={f.allBranches} onChange={(e) => set('allBranches', e.target.checked)} /> Works at every branch</label>
         {error && <div className="form-error span-2">{error}</div>}
         <div className="row-actions span-2"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Add staff'}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Change a staff member's name, mobile and role (one role each; the new one replaces the old). */
+function EditStaff(props: PageProps & { member: Member; onClose: () => void; onSaved: () => void }) {
+  const m = props.member;
+  const roles = useLoad(async () => (await props.db.office<{ id: string; name: string; counter?: boolean }[]>('roles')).filter((r) => r.counter !== false), []);
+  const [f, setF] = useState({ name: m.full_name, phone: m.phone ?? '', role: m.role_id ?? '', allBranches: !!m.all_branches });
+  const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
+  const role = f.role || roles.data?.[0]?.id || '';
+  const { busy, error, submit } = useSubmit(async () => {
+    if (!f.name.trim()) throw new Error('Name is required');
+    await props.db.ownerCall('update_staff', m.id, f.name.trim(), f.phone.trim() || null);
+    if (role) await props.db.ownerCall('set_staff_role', m.id, role, f.allBranches ? null : props.branchId);
+  }, props.onSaved);
+  return (
+    <Modal title={`Edit · ${m.full_name}`} onClose={props.onClose}>
+      <form className="form-grid" onSubmit={submit}>
+        <label className="field"><span>Name *</span><input required autoFocus value={f.name} onChange={(e) => set('name', e.target.value)} /></label>
+        <label className="field"><span>Mobile</span><input value={f.phone} onChange={(e) => set('phone', e.target.value)} inputMode="tel" /></label>
+        <label className="field span-2"><span>Role</span><select value={role} onChange={(e) => set('role', e.target.value)}>
+          {(roles.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+        <label className="check span-2"><input type="checkbox" checked={f.allBranches} onChange={(e) => set('allBranches', e.target.checked)} /> Works at every branch</label>
+        <p className="muted small span-2">One role per person: the new role replaces the old one. See "What each role can do" for what it allows.</p>
+        {error && <div className="form-error span-2">{error}</div>}
+        <div className="row-actions span-2"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
       </form>
     </Modal>
   );

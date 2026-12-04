@@ -568,3 +568,19 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 /* Incentive progress */
 .progress { height: 6px; border-radius: 3px; background: var(--color-border); overflow: hidden; margin-top: 4px; max-width: 220px; }
 .progress span { display: block; height: 100%; background: var(--color-brand); }
+
+/* Best sellers: ranked list with bars (replaces the rings) */
+.top-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 12px; }
+.top-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: center; }
+.top-list .rank { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: #eceef4; color: var(--color-text-2); }
+.top-list li:first-child .rank { background: #1a1446; color: #fff; }
+.top-row { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.top-row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--color-text); }
+.top-row .amt { font-weight: 700; font-variant-numeric: tabular-nums; }
+.top-bar { height: 8px; border-radius: 4px; background: #eceef4; margin-top: 5px; overflow: hidden; }
+.top-bar span { display: block; height: 100%; border-radius: 4px; background: #5b52c9; transform-origin: left; animation: top-grow .7s cubic-bezier(.3, .7, .2, 1) both; }
+.top-list li:first-child .top-bar span { background: #1a1446; }
+@keyframes top-grow { from { transform: scaleX(0); } }
+.top-foot { margin: 12px 0 0; }
+:root[data-theme='dark'] .top-list .rank, :root[data-theme='dark'] .top-bar { background: rgba(255,255,255,.08); }
+:root[data-theme='dark'] .top-list li:first-child .rank, :root[data-theme='dark'] .top-list li:first-child .top-bar span { background: #8f88ff; color: #10142a; }

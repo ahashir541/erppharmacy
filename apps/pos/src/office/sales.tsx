@@ -45,42 +45,30 @@ function Kpi(props: { label: string; value: string; sub: string; icon: string; b
 }
 
 const bills = (n: number) => `${n} bill${n === 1 ? '' : 's'}`;
-const RING = ['#1a1446', '#5b52c9', '#f5a623'];
 
-/** Top medicines this month as rings: each ring is that medicine's share of the month's sales. */
+/** Best sellers this month: a ranked list, each bar against the No. 1 seller, with how many were sold. */
 function TopRings(props: { items: Dash['top_products']; monthSales: number; bills: number; go: (k: string) => void }) {
-  const top = props.items.slice(0, 3);
-  const total = Math.max(1, props.monthSales);
+  const top = props.items.slice(0, 5);
+  const best = Math.max(1, ...top.map((t) => Number(t.sales)));
+  const share = Math.round((top.reduce((s, t) => s + Number(t.sales), 0) / Math.max(1, props.monthSales)) * 100);
   return (
-    <section className="panel dash-card rings-card" aria-label="Top medicines this month">
-      <div className="dash-head"><div><div className="dash-title">Top medicines</div><div className="muted small">Share of this month's sales</div></div>
+    <section className="panel dash-card rings-card" aria-label="Best sellers this month">
+      <div className="dash-head"><div><div className="dash-title">Best sellers</div><div className="muted small">This month, by sales</div></div>
         <button type="button" className="link-btn small" onClick={() => props.go('products')}>All →</button></div>
       {top.length === 0 ? <div className="empty">No sales this month yet. Make a sale on the POS.</div> : (
         <>
-          <div className="rings">
-            <svg viewBox="0 0 200 200" role="img" aria-label={top.map((t) => `${t.name} ${Math.round((Number(t.sales) / total) * 100)}%`).join(', ')}>
-              {top.map((t, i) => {
-                const r = 84 - i * 20;
-                const c = 2 * Math.PI * r;
-                const share = Math.min(1, Number(t.sales) / total);
-                return (
-                  <g key={t.name} transform="rotate(-90 100 100)">
-                    <circle cx="100" cy="100" r={r} fill="none" stroke="#eceef4" strokeWidth="11" />
-                    <circle className="ring-arc" cx="100" cy="100" r={r} fill="none" stroke={RING[i]} strokeWidth="11" strokeLinecap="round"
-                            strokeDasharray={`${Math.max(share * c, 2)} ${c}`} style={{ ['--c' as string]: `${c}`, animationDelay: `${i * 120}ms` }} />
-                  </g>
-                );
-              })}
-            </svg>
-            <div className="rings-center"><strong>{props.bills.toLocaleString('en-PK')}</strong><span>bills this month</span></div>
-          </div>
-          <ul className="ring-legend">
+          <ol className="top-list">
             {top.map((t, i) => (
-              <li key={t.name}><span className="dot" style={{ background: RING[i] }} /><span className="name" title={t.name}>{t.name}</span>
-                <span className="amt">{money(t.sales).replace(/\.00$/, '')}</span>
-                <span className="kpi-pill up">{Math.round((Number(t.sales) / total) * 100)}%</span></li>
+              <li key={t.name}>
+                <span className="rank">{i + 1}</span>
+                <div className="top-main">
+                  <div className="top-row"><span className="name raw" title={t.name}>{t.name}</span><span className="amt">{money(t.sales).replace(/\.00$/, '')}</span></div>
+                  <div className="top-bar"><span style={{ width: `${Math.max(3, Math.round((Number(t.sales) / best) * 100))}%`, animationDelay: `${i * 80}ms` }} /></div>
+                </div>
+              </li>
             ))}
-          </ul>
+          </ol>
+          <p className="muted small top-foot">These {top.length} make {share}% of this month's sales · {props.bills.toLocaleString('en-PK')} bills</p>
         </>
       )}
     </section>

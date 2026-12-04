@@ -22,12 +22,15 @@ const proxied = (req: http.IncomingMessage) => PROXIED.some((h) => req.headers[h
  * while Nuskha is still starting) stops here with exit code 3 and never touches the data folder:
  * two database engines on one folder can damage it.
  */
-export async function claimPort(port: number, starting: string, log: (s: string) => void) {
+/** Opens the port at once. Until the database is open, the app's own files are served (the logo and
+ *  welcome show instead of a blank window) and data requests answer 503 "starting" (the app waits). */
+export async function claimPort(port: number, starting: string, log: (s: string) => void, publicDir?: string) {
   let handler: ((req: http.IncomingMessage, res: http.ServerResponse) => void) | null = null;
   const http_ = await import('node:http');
   const server = http_.createServer((req, res) => {
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
     if (handler) { handler(req, res); return; }
+    if (publicDir && req.method === 'GET' && !(req.url ?? '/').startsWith('/api/')) { serveStatic(publicDir, req, res); return; }
     res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8', 'Retry-After': '3' });
     res.end(JSON.stringify({ error: starting, starting: true }));
   });

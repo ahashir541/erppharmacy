@@ -1,5 +1,5 @@
 import type { Lang } from '@medflow/core';
-import { hideSplash } from './splash.ts';
+import { hideSplash, setSplashName, SplashHold } from './splash.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cloudEnabled, CloudBackend, openCloudCounter, ownerContext, ownerReady } from './backend/cloud.ts';
 import type { PosBackend, PosContext, Staff } from './backend/types.ts';
@@ -36,7 +36,7 @@ export function App() {
   const [ctx, setCtx] = useState<PosContext | null>(null);
   // Pharmacy or general store: shop words and no medicine-only screens for a store. Set during render
   // so the first paint already uses the right words.
-  if (ctx) setShopType(ctx.settings.shop_type);
+  if (ctx) { setShopType(ctx.settings.shop_type); setSplashName(ctx.pharmacy); }
   const [progress, setProgress] = useState('');
   const [fatal, setFatal] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -63,6 +63,7 @@ export function App() {
         if (serverMode) {
           setProgress('Connecting to Nuskha…');
           const status = await serverStatus();
+          setSplashName(status.pharmacy);
           if (!status.ready) { setLocal({ status, need: 'setup' }); return; }
           const token = savedToken();
           if (!token) { setLocal({ status, need: 'link' }); return; }
@@ -161,7 +162,7 @@ export function App() {
   }
   if (!backend || !ctx) {
     // Still starting: the opening animation covers the screen. Progress text is kept for screen readers only.
-    return <div className="boot" aria-live="polite"><span className="sr-only">{progress || tr('pos.loading', lang)}</span></div>;
+    return <div className="boot" aria-live="polite"><SplashHold /><span className="sr-only">{progress || tr('pos.loading', lang)}</span></div>;
   }
 
   const props: AppProps = { backend, ctx, lang, t, reload };

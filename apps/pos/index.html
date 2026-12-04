@@ -28,7 +28,15 @@
       #splash svg { position: absolute; inset: 0; }
       #splash .track { stroke: #eceaf7; }
       #splash .ring { stroke: #f5a623; stroke-dasharray: 390; stroke-dashoffset: 390; animation: splash-fill 1.6s cubic-bezier(.2,.7,.3,1) forwards; transition: stroke-dashoffset .25s ease-out, opacity .2s ease .25s; }
-      #splash .slow { position: absolute; top: calc(50% + 84px); left: 0; right: 0; text-align: center; font: 500 14px Inter, 'Segoe UI', system-ui, sans-serif; color: #6b7a8d; opacity: 0; transition: opacity .4s; }
+      /* Welcome under the logo: "Welcome" and the shop's name rise in, one after the other. */
+      #splash .welcome { position: absolute; top: calc(50% + 78px); left: 0; right: 0; text-align: center; font-family: Inter, 'Segoe UI', system-ui, sans-serif; }
+      #splash .hello { margin: 0; font-size: 15px; font-weight: 500; color: #6b7a8d; letter-spacing: .02em; opacity: 0; animation: splash-rise .6s cubic-bezier(.2,.7,.3,1) .35s forwards; }
+      #splash .shop { margin: 4px 0 0; font-size: 26px; font-weight: 700; color: #1a1446; opacity: 0; animation: splash-rise .7s cubic-bezier(.2,.7,.3,1) .6s forwards; }
+      #splash .shop:empty { display: none; }
+      @keyframes splash-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+      #splash.done .welcome { opacity: 0; transition: opacity .2s; }
+      #splash[hidden] { display: none; }
+      #splash .slow { position: absolute; top: calc(50% + 150px); left: 0; right: 0; text-align: center; font: 500 14px Inter, 'Segoe UI', system-ui, sans-serif; color: #6b7a8d; opacity: 0; transition: opacity .4s; }
       #splash.slow .slow { opacity: 1; }
       #splash.done .ring { animation: none; stroke-dashoffset: 0; opacity: 0; }
       #splash.done .ring-wrap { transform: translate(calc(-50vw + 64px), calc(-50vh + 56px)) scale(.34); }
@@ -37,6 +45,7 @@
       @keyframes splash-fill { to { stroke-dashoffset: 58; } }
       @media (prefers-reduced-motion: reduce) {
         #splash .ring { animation: none; stroke-dashoffset: 0; }
+        #splash .hello, #splash .shop { animation: none; opacity: 1; }
         #splash.done .ring-wrap { transform: none; }
         #splash, #splash .ring-wrap { transition: opacity .2s; }
       }
@@ -58,6 +67,7 @@
           </g>
         </svg>
       </div>
+      <div class="welcome"><p class="hello">Welcome</p><p class="shop" translate="no"></p></div>
       <div class="slow">Still opening… the shop computer may be starting up.</div>
     </div>
     <div id="root"></div>

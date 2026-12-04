@@ -34,6 +34,7 @@ for (let i = 0; ; i++) {
 
 const browser = await chromium.launch({ channel: 'msedge', headless: !process.argv.includes('--headed') });
 const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
+await page.addInitScript(() => { try { localStorage.setItem('nuskha.office.menu', 'open'); } catch {} }); // full menu, as these tests click page names
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
 page.on('pageerror', (e) => problems.push(e.message));
@@ -67,7 +68,7 @@ try {
   await page.getByRole('button', { name: 'Open Nuskha' }).click();
 
   // ---- Sign in with the keyboard (no on-screen keypad) ----
-  await page.getByText('Who is selling?').waitFor();
+  await page.getByText('Select your profile').waitFor();
   check('no on-screen PIN keypad', (await page.locator('.keys').count()) === 0);
   await page.locator('.pin-input').fill('1111');
   await page.keyboard.press('Enter');
@@ -98,7 +99,7 @@ try {
   check('logo opens the dashboard', await page.getByRole('heading', { name: 'Dashboard' }).waitFor({ timeout: 10_000 }).then(() => true, () => false));
 
   // ---- Open a shift and sell ----
-  await page.getByRole('button', { name: 'New sale' }).last().click();
+  await page.getByRole('button', { name: /^Counter/ }).last().click();
   await page.getByLabel('Opening cash (Rs)').fill('5000');
   await page.getByRole('button', { name: 'Open shift' }).click();
   const search = page.getByPlaceholder(/Scan barcode or type medicine/);

@@ -31,7 +31,7 @@ export function ImportProducts(props: PageProps & { onClose: () => void; onDone:
   const [mapping, setMapping] = useState<ColumnMapping>({});
   const [priceIsPer, setPriceIsPer] = useState<'base' | 'strip' | 'box'>(isStore() ? 'base' : 'box');
   const label = (f: ImportField) => (f === 'brand_name' ? W('Medicine name *', 'Product name *') : f === 'stock_unit' ? W('Quantity is in (box / strip / tablet)', 'Quantity is in (piece / box)') : LABEL[f]);
-  const fields = IMPORT_FIELDS.filter((f) => !(isStore() && PHARMACY_ONLY.includes(f)));
+  const fields = IMPORT_FIELDS.filter((f) => f !== 'brand_name_ur' && !(isStore() && PHARMACY_ONLY.includes(f)));
   const mainFields = fields.filter((f) => MAIN.includes(f));
   const moreFields = fields.filter((f) => !MAIN.includes(f));
   const [error, setError] = useState<string | null>(null);

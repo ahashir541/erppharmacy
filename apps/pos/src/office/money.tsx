@@ -181,8 +181,14 @@ const PRESETS = (today: string): Array<[string, string, string]> => {
   return [['Today', today, today], ['Yesterday', d(1), d(1)], ['Last 7 days', d(6), today], ['This month', monthStart(today), today], ['Last 30 days', d(29), today]];
 };
 
+/** Another page can open Reports on a given report (the dashboard's Best sellers rings → sales by product). */
+export const REPORT_OPEN_KEY = 'nuskha.report.open';
+const takeReportOpen = (): ReportKey | null => {
+  try { const k = sessionStorage.getItem(REPORT_OPEN_KEY); sessionStorage.removeItem(REPORT_OPEN_KEY); return k as ReportKey | null; } catch { return null; }
+};
+
 export function Reports(props: PageProps) {
-  const [key, setKey] = useState<ReportKey>('sales_day');
+  const [key, setKey] = useState<ReportKey>(() => takeReportOpen() ?? 'sales_day');
   const [from, setFrom] = useState(monthStart(props.today));
   const [to, setTo] = useState(props.today);
   const load = (): Promise<Array<Record<string, unknown>>> => {
@@ -207,7 +213,7 @@ export function Reports(props: PageProps) {
     ? Object.keys(data[0]).filter((k) => !['key', 'product_id', 'user_id', 'tax'].includes(k)).map((k) => {
         const isMoney = /sales|revenue|cogs|profit|value|amount|discount|returns|gross|net|tax|short/.test(k) && !/bp$|qty|bills|lines|deliveries/.test(k);
         return { label: k.replace(/_/g, ' '), num: typeof data[0]![k] === 'number' || /^\d+$/.test(String(data[0]![k] ?? '')),
-                 value: (r) => (isMoney ? money(r[k]) : k.endsWith('_bp') ? `${(Number(r[k] ?? 0) / 100).toFixed(1)}%` : String(r[k] ?? '')),
+                 value: (r) => (isMoney ? money(r[k]) : k.endsWith('_bp') ? `${(Number(r[k] ?? 0) / 100).toFixed(1)}%` : typeof r[k] === 'boolean' ? (r[k] ? 'Yes' : '') : String(r[k] ?? '')),
                  csv: (r) => (isMoney ? Number(r[k] ?? 0) / 100 : (r[k] as string | number | null)) };
       })
     : [];

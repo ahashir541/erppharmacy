@@ -1,5 +1,6 @@
 import type { Lang } from '@medflow/core';
 import { hideSplash, setSplashName, SplashHold } from './splash.ts';
+import { WindowControls } from './winframe.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cloudEnabled, CloudBackend, openCloudCounter, ownerContext, ownerReady } from './backend/cloud.ts';
 import type { PosBackend, PosContext, Staff } from './backend/types.ts';
@@ -41,9 +42,8 @@ export function App() {
   const [fatal, setFatal] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [mode, setMode] = useState<'office' | 'pos'>('office');
-  const [lang, setLang] = useState<Lang>(() => {
-    try { return (localStorage.getItem(LANG_KEY) as Lang) || 'en'; } catch { return 'en'; }
-  });
+  // Nuskha is English only.
+  const [lang, setLang] = useState<Lang>('en');
   const started = useRef(false);
   // Cloud: no counter login on this PC means the owner works from a browser or phone.
   const [ownerOnly, setOwnerOnly] = useState(false);
@@ -186,5 +186,5 @@ export function App() {
   return <Pos {...props} session={session} onSignOut={() => void signOut()} onToggleLang={toggleLang}
               onBackOffice={session.staff.kind === 'owner' ? () => setMode('office') : undefined} />;
   })();
-  return <>{screen}{serverMode && <LicenceBar />}</>;
+  return <>{screen}{serverMode && <LicenceBar />}<WindowControls /></>;
 }

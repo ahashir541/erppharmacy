@@ -5,7 +5,7 @@ import { MESSAGES as CORE, type Lang } from '@medflow/core';
 const en = {
   'pos.loading': 'Starting Nuskha…',
   'pos.demo': 'Demo Pharmacy — practice data in this browser',
-  'pos.who': 'Who is selling?',
+  'pos.who': 'Select your profile',
   'pos.pin_for': 'PIN for {name}',
   'pos.sign_in': 'Sign in',
   'pos.sign_out': 'Sign out',

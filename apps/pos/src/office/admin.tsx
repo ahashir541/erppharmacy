@@ -7,6 +7,7 @@ import { SizeControl } from './SizeControl.tsx';
 import { Modal, money, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type PageProps, Skel } from './ui.tsx';
 import { Info } from './ui.tsx';
 import { isStore, shopType } from '../shop.ts';
+import { PhotoButton } from '../photo.tsx';
 
 // ---- Approvals & alerts ----------------------------------------------------------------------
 interface Approval { id: string; kind: string; permission_code: string; amount: number | null; details: { summary?: string }; created_at: string; who: string; expires_at: string | null }
@@ -51,7 +52,7 @@ export function Approvals(props: PageProps) {
 }
 
 // ---- Team ------------------------------------------------------------------------------------
-interface Member { id: string; full_name: string; kind: string; status: string; phone: string | null; roles: string | null; has_pin: boolean; last_seen: string | null; role_id?: string | null; all_branches?: boolean | null }
+interface Member { id: string; full_name: string; photo?: string | null; kind: string; status: string; phone: string | null; roles: string | null; has_pin: boolean; last_seen: string | null; role_id?: string | null; all_branches?: boolean | null }
 
 export function Team(props: PageProps) {
   const [adding, setAdding] = useState(false);
@@ -74,7 +75,12 @@ export function Team(props: PageProps) {
         <button type="button" className={`tab${tab === 'roles' ? ' on' : ''}`} onClick={() => setTab('roles')}>What each role can do</button>
       </div>
       {tab === 'roles' ? <RolePermissions {...props} /> : <Table rows={data} error={error} cols={[
-        { label: 'Name', value: (r) => <><strong>{r.full_name}</strong><div className="muted small">{r.phone}</div></> },
+        { label: 'Name', value: (r) => (
+          <div className="team-who">
+            <PhotoButton key={`${r.id}${r.photo ? 1 : 0}`} className="team-face" name={r.full_name} photo={r.photo}
+                         save={async (p) => { await props.db.ownerCall('set_user_photo', r.id, p); }} />
+            <span><strong>{r.full_name}</strong><div className="muted small">{r.phone}</div></span>
+          </div>) },
         { label: 'Role', value: (r) => r.roles ?? '—' },
         { label: 'PIN', value: (r) => (r.has_pin ? <span className="pill good">Set</span> : <span className="pill warn">Not set</span>) },
         { label: 'Last active', value: (r) => timeOf(r.last_seen) },
@@ -202,7 +208,7 @@ const ALERTS: Array<[string, string, string | null]> = [
 
 export function Settings(props: PageProps) {
   const biz = useLoad(() => props.db.office<{ business: { name: string; owner_name: string; owner_phone: string; city: string; status: string; trial_ends_at: string | null;
-    branch: string; address: string; phone: string | null; footer: string | null; width: number | null; rounding: number | null }; rules: Array<{ kind: string; enabled: boolean; threshold: number | null }>; devices: Array<{ name: string; last_seen_at: string | null; last_sync_at: string | null; app_version: string | null; status: string }> }>('settings', props.branchId), []);
+    branch: string; address: string; phone: string | null; footer: string | null; width: number | null; rounding: number | null; default_discount: number | null }; rules: Array<{ kind: string; enabled: boolean; threshold: number | null }>; devices: Array<{ name: string; last_seen_at: string | null; last_sync_at: string | null; app_version: string | null; status: string }> }>('settings', props.branchId), []);
   const [contrast, setContrast] = useState(() => { try { return localStorage.getItem(LS.contrast) ?? 'normal'; } catch { return 'normal'; } });
   const [theme, setTheme] = useState<ThemeChoice>(() => themeChoice());
   const pickTheme = (t: ThemeChoice) => { try { localStorage.setItem(LS.theme, t); } catch { /* ignore */ } setTheme(t); applyDisplayPrefs(); };
@@ -212,12 +218,18 @@ export function Settings(props: PageProps) {
   const [footer, setFooter] = useState<string | null>(null);
   const [width, setWidth] = useState<string | null>(null);
   const [rounding, setRounding] = useState<string | null>(null);
+  const [disc, setDisc] = useState<string | null>(null);
   const [saved, setSaved] = useState('');
   const [editShop, setEditShop] = useState(false);
   const save = useSubmit(async () => {
     if (footer !== null) await props.db.ownerCall('set_setting', 'pos.receipt_footer', JSON.stringify(footer), null);
     if (width !== null) await props.db.ownerCall('set_setting', 'pos.receipt_width', width, null);
     if (rounding !== null) await props.db.ownerCall('set_setting', 'pos.bill_rounding_minor', String(rounding === '0' ? 0 : 100), null);
+    if (disc !== null) {
+      const pct = Number(disc.trim() || '0');
+      if (!Number.isFinite(pct) || pct < 0 || pct > 100) throw new Error('Discount must be between 0 and 100 %.');
+      await props.db.ownerCall('set_setting', 'pos.default_discount_pct', String(Math.round(pct * 100) / 100), null);
+    }
   }, () => { setSaved('Saved. New bills use these settings.'); biz.reload(); });
   const pref = (k: 'contrast', v: string) => {
     try { localStorage.setItem(LS[k], v); } catch { /* ignore */ }
@@ -279,6 +291,10 @@ export function Settings(props: PageProps) {
                 <label className="field"><span>Line at the bottom of every receipt</span><input value={footer ?? b?.footer ?? ''} onChange={(e) => setFooter(e.target.value)} placeholder="e.g. Medicines are returned within 7 days with the bill" /></label>
                 <div className="form-grid">
                   <label className="field"><span>Paper width</span><select value={width ?? String(b?.width ?? 80)} onChange={(e) => setWidth(e.target.value)}><option value="80">80 mm</option><option value="58">58 mm</option></select></label>
+                  <label className="field"><span>Discount on every product (%)</span>
+                    <input inputMode="decimal" value={disc ?? (b?.default_discount ? String(b.default_discount) : '')} placeholder="0 = no discount"
+                           onChange={(e) => setDisc(e.target.value)} aria-describedby="disc-note" />
+                    <small id="disc-note" className="muted">Every product on the counter starts with this discount. The counter can still change it on a line.</small></label>
                   <label className="field"><span>Bill rounding</span><select value={rounding ?? String(b?.rounding ?? 100)} onChange={(e) => setRounding(e.target.value)}><option value="100">To the nearest Re 1</option><option value="0">No rounding</option></select></label>
                 </div>
                 {save.error && <div className="form-error">{save.error}</div>}

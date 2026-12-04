@@ -50,6 +50,7 @@ process.on('exit', () => { try { server?.kill(); } catch { /* gone */ } });
 
 const browser = await chromium.launch({ channel: 'msedge', headless: !process.argv.includes('--headed') });
 const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
+await page.addInitScript(() => { try { localStorage.setItem('nuskha.office.menu', 'open'); } catch {} }); // full menu, as these tests click page names
 const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 const signIn = async () => {
@@ -118,7 +119,7 @@ try {
   check('live view turns on and shows a view code', /^NSK(-[A-Z2-9]{4}){4}$/.test(code), code);
   check('Settings says there is no internet right now', await ownerPanel().getByText(/No internet right now/).waitFor({ timeout: 15_000 }).then(() => true, () => false));
 
-  await page.getByRole('button', { name: 'New sale' }).last().click();
+  await page.getByRole('button', { name: /^Counter/ }).last().click();
   await page.getByLabel('Opening cash (Rs)').fill('5000');
   await page.getByRole('button', { name: 'Open shift' }).click();
   const search = page.getByPlaceholder(/Scan barcode or type medicine/);
@@ -156,7 +157,7 @@ try {
   const live = viewer.locator('.live-banner');
   check('owner view opens with the code', await live.waitFor({ timeout: 30_000 }).then(() => true, () => false), await live.innerText().catch(() => ''));
   check('owner sees the dashboard', await viewer.getByRole('heading', { name: 'Dashboard' }).isVisible());
-  check('no "New sale" button in the owner view', (await viewer.getByRole('button', { name: 'New sale' }).count()) === 0);
+  check('no "New sale" button in the owner view', (await viewer.getByRole('button', { name: /^Counter/ }).count()) === 0);
   await viewer.getByRole('button', { name: 'Sales & invoices' }).first().click();
   const bill = viewer.locator('table tbody tr', { hasText: /LV-C1-0+1/ }).first();
   check("owner sees today's bill made offline", await bill.waitFor({ timeout: 15_000 }).then(() => true, () => false));

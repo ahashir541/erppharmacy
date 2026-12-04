@@ -81,6 +81,7 @@ export class ServerBackend implements PosBackend {
     this.session = sessionId;
   }
   async pinFailure(userId: string) { await this.dev('record_pin_failure', userId); }
+  async setMyPhoto(sessionId: string, photo: string) { await this.dev('set_my_photo', sessionId, photo); }
   async endSession(sessionId: string, reason: 'logout' | 'idle_lock') {
     if (this.session === sessionId) this.session = null;
     await this.dev('end_staff_session', sessionId, reason);

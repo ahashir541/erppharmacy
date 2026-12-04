@@ -19,7 +19,7 @@ const SLOW = new Set(['office_products', 'office_movements', 'office_customers']
 
 // Owner working from home: what the laptop may run here. Everything the owner can do at the shop's
 // back office, never counter selling, device, licence, HQ or platform functions.
-const NEVER = /^(post_sale|post_return|apply_device_commands|start_staff_session|end_staff_session|link_|register_|platform_|hq_|mirror_|relay_|set_staff_pin|create_owner|setup_|licence|device_)/;
+const NEVER = /^(post_sale|post_return|apply_device_commands|start_staff_session|end_staff_session|set_my_photo|link_|register_|platform_|hq_|mirror_|relay_|set_staff_pin|create_owner|setup_|licence|device_)/;
 interface RelayBody { kind: 'login' | 'call' | 'table'; fn?: string; args?: unknown[]; token?: string; pin?: string }
 
 /** A code people can read out on the phone: NSK-XXXX-XXXX-XXXX-XXXX (no 0/O/1/I). */

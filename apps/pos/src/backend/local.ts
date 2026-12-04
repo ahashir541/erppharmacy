@@ -134,6 +134,9 @@ export class LocalBackend implements PosBackend {
   async startSession(userId: string, sessionId: string) {
     await this.one('select public.start_staff_session($1, $2)::text r', [userId, sessionId]);
   }
+  async setMyPhoto(sessionId: string, photo: string) {
+    await this.one('select public.set_my_photo($1, $2)::text r', [sessionId, photo]);
+  }
   async pinFailure(userId: string) {
     await this.one('select public.record_pin_failure($1)::text r', [userId]);
   }

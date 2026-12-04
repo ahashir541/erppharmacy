@@ -59,7 +59,40 @@ async function photoData(file: Blob): Promise<string> {
 const blobData = (b: Blob) => new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(b); });
 
 /** The two buttons beside the search box. */
-export function AiButtons(props: { backend: PosBackend; onLines: (kind: 'voice' | 'rx', lines: AiLine[], note: string) => void; say: (m: string) => void }) {
+/** Nuskha's own number for sales and upgrades (the same as on nuskhapk.vercel.app). */
+export const NUSKHA_PHONE = '+92 331 6368566';
+const NUSKHA_WA = '923316368566';
+
+const MicIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>;
+const CamIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="7" width="18" height="13" rx="3" /><circle cx="12" cy="13.5" r="3.5" /><path d="M8 7l2-3h4l2 3" /></svg>;
+
+/** Voice billing and the prescription reader are in Nuskha Pro. Without it: what they do, and how to get them. */
+export function UpgradePro(props: { kind: 'voice' | 'rx'; pharmacy: string; onClose: () => void }) {
+  const what = props.kind === 'voice' ? 'Voice billing' : 'Prescription reader';
+  const text = `Hello Nuskha, I would like Nuskha Pro (Voice billing and Prescription reader) for ${props.pharmacy}.`;
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Upgrade to Pro" onMouseDown={(e) => { if (e.target === e.currentTarget) props.onClose(); }}>
+      <div className="card pro-sheet">
+        <button type="button" className="icon-btn pro-x" aria-label="Close" onClick={props.onClose}>×</button>
+        <div className="pro-badge">PRO</div>
+        <h2>Upgrade to Pro plan for this feature</h2>
+        <p className="pro-what"><span className="pro-ico">{props.kind === 'voice' ? <MicIcon /> : <CamIcon />}</span>{what}</p>
+        <ul className="pro-list">
+          <li><MicIcon /><span><strong>Voice billing</strong> · bolo "do patte Panadol, ek ORS" and the bill fills itself</span></li>
+          <li className="rx-only"><CamIcon /><span><strong>Prescription reader</strong> · a photo of the parchi, every medicine found in stock</span></li>
+        </ul>
+        <p className="muted">Contact Nuskha for these two features: <strong translate="no">{NUSKHA_PHONE}</strong></p>
+        <div className="pro-actions">
+          <a className="btn pay" href={`https://wa.me/${NUSKHA_WA}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Contact Nuskha on WhatsApp</a>
+          <button type="button" className="btn secondary" onClick={props.onClose}>Not now</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AiButtons(props: { backend: PosBackend; pro: boolean; pharmacy: string; onLines: (kind: 'voice' | 'rx', lines: AiLine[], note: string) => void; say: (m: string) => void }) {
+  const [upgrade, setUpgrade] = useState<'voice' | 'rx' | null>(null);
   const [rec, setRec] = useState<MediaRecorder | null>(null);
   const [busy, setBusy] = useState<'voice' | 'rx' | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -77,6 +110,7 @@ export function AiButtons(props: { backend: PosBackend; onLines: (kind: 'voice' 
 
   const toggleVoice = async () => {
     if (rec) { rec.stop(); return; }
+    if (!props.pro) { setUpgrade('voice'); return; }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const r = new MediaRecorder(stream);
@@ -96,16 +130,17 @@ export function AiButtons(props: { backend: PosBackend; onLines: (kind: 'voice' 
   };
 
   const readPhoto = async (f: File | Blob | null | undefined) => { if (f) await ask('rx', { image: await photoData(f) }); };
+  const pickPhoto = () => { if (props.pro) fileRef.current?.click(); else setUpgrade('rx'); };
 
   // Ctrl+Space: speak · Ctrl+Shift+P or pasting a picture: read a prescription
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.code === 'Space') { e.preventDefault(); void toggleVoice(); }
-      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); fileRef.current?.click(); }
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); pickPhoto(); }
     };
     const onPaste = (e: ClipboardEvent) => {
       const item = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith('image/'));
-      if (item) { e.preventDefault(); void readPhoto(item.getAsFile()); }
+      if (item && props.pro) { e.preventDefault(); void readPhoto(item.getAsFile()); }
     };
     window.addEventListener('keydown', onKey); window.addEventListener('paste', onPaste);
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('paste', onPaste); };
@@ -113,13 +148,19 @@ export function AiButtons(props: { backend: PosBackend; onLines: (kind: 'voice' 
 
   return (
     <div className="ai-buttons">
-      <button type="button" className={`ai-btn${rec ? ' live' : ''}`} disabled={busy !== null} onClick={() => void toggleVoice()} title="Speak the order (Ctrl+Space)">
-        {rec ? '■ Stop' : busy === 'voice' ? 'Listening…' : '🎤 Voice'}
+      <button type="button" className={`ai-btn${rec ? ' live' : ''}${busy === 'voice' ? ' busy' : ''}${props.pro ? '' : ' locked'}`} disabled={busy !== null}
+              onClick={() => void toggleVoice()} title={props.pro ? (rec ? 'Stop and fill the bill' : 'Speak the order (Ctrl+Space)') : 'Voice billing · Nuskha Pro'}
+              aria-label={rec ? 'Stop recording' : 'Speak the order'}>
+        {rec ? <span className="ai-stop" aria-hidden /> : <MicIcon />}
+        {!props.pro && <span className="ai-lock" aria-hidden>PRO</span>}
       </button>
-      <button type="button" className="ai-btn rx-only" disabled={busy !== null || !!rec} onClick={() => fileRef.current?.click()} title="Scan a prescription (Ctrl+Shift+P, or paste a photo)">
-        {busy === 'rx' ? 'Reading…' : '📷 Prescription'}
+      <button type="button" className={`ai-btn rx-only${busy === 'rx' ? ' busy' : ''}${props.pro ? '' : ' locked'}`} disabled={busy !== null || !!rec} onClick={pickPhoto}
+              title={props.pro ? 'Scan a prescription (Ctrl+Shift+P, or paste a photo)' : 'Prescription reader · Nuskha Pro'} aria-label="Scan a prescription">
+        <CamIcon />
+        {!props.pro && <span className="ai-lock" aria-hidden>PRO</span>}
       </button>
       <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void readPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+      {upgrade && <UpgradePro kind={upgrade} pharmacy={props.pharmacy} onClose={() => setUpgrade(null)} />}
     </div>
   );
 }

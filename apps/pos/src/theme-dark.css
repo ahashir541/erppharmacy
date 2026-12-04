@@ -105,3 +105,27 @@
     radial-gradient(900px 500px at 0% 0%, rgba(124, 108, 255, 0.22), transparent 60%),
     radial-gradient(900px 500px at 100% 100%, rgba(56, 189, 248, 0.08), transparent 60%), var(--color-bg);
 }
+
+/* 1.2.12: charts in dark. Nuskha violet from bright to deep, quiet tracks, the gold stays gold. */
+:root[data-theme='dark'] {
+  --mark-1: #9d92ff; --mark-2: #7466f0; --mark-3: #5a4fd0; --mark-4: #443c9e; --mark-soft: #4a4296;
+  --ring-track: rgba(255, 255, 255, 0.07);
+}
+:root[data-theme='dark'] .wb-track { background: rgba(255, 255, 255, 0.05); }
+:root[data-theme='dark'] .wb-bar { background: var(--mark-soft); }
+:root[data-theme='dark'] .wb-bar.today { background: linear-gradient(180deg, #a99dff, #7466f0); }
+:root[data-theme='dark'] .wb-col:hover .wb-bar, :root[data-theme='dark'] .wb-col:focus .wb-bar { background: #6a5fe0; }
+:root[data-theme='dark'] .wb-col:hover .wb-bar.today, :root[data-theme='dark'] .wb-col:focus .wb-bar.today { background: #b3a9ff; }
+:root[data-theme='dark'] .w-bar { background: rgba(255, 255, 255, 0.08); }
+:root[data-theme='dark'] .y-axis, :root[data-theme='dark'] .wb-label { color: var(--color-text-muted); }
+:root[data-theme='dark'] .kpi.hero { background: linear-gradient(135deg, #3a2f9e 0%, #5b4bd6 100%); border-color: transparent; box-shadow: 0 10px 30px rgba(91, 75, 214, 0.35); }
+:root[data-theme='dark'] .face, :root[data-theme='dark'] .face-btn { color: var(--color-text); }
+:root[data-theme='dark'] .who-face, :root[data-theme='dark'] .team-face, :root[data-theme='dark'] .posc-me { background: #2a2f55; color: var(--color-text); }
+:root[data-theme='dark'] .face-cam { border-color: var(--color-surface); }
+:root[data-theme='dark'] .signin11 { background: linear-gradient(180deg, #1a1446 0, #1a1446 44%, var(--color-bg) 44%, var(--color-bg) 100%); }
+:root[data-theme='dark'] .signin11-face { background: #2a2f55; color: var(--color-text); }
+:root[data-theme='dark'] .signin11-card.on .signin11-face { background: #5b4bd6; color: #fff; }
+:root[data-theme='dark'] .office-content { scrollbar-color: #3a3f6b transparent; }
+:root[data-theme='dark'] .office-content::-webkit-scrollbar-thumb { background: #3a3f6b; background-clip: content-box; }
+:root[data-theme='dark'] .posc-search input.search { border: 0; background: transparent; box-shadow: none; }
+:root[data-theme='dark'] .posc-head h1, :root[data-theme='dark'] .page-head h1 { color: var(--color-text); }

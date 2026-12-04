@@ -16,57 +16,65 @@
     <link rel="icon" type="image/png" sizes="256x256" href="/icon-256.png" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#f4f6f8" />
+    <meta name="theme-color" content="#1a1446" />
     <meta name="color-scheme" content="light" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap" rel="stylesheet" />
     <style>
-      /* Opening (O1): the ring fills while Nuskha starts; when ready it completes and the logo glides
-         to its place at the top left as the app appears. No words unless it takes unusually long. */
-      #splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #ffffff; transition: opacity .45s ease .25s; }
-      #splash .ring-wrap { position: relative; width: 120px; height: 120px; transition: transform .6s cubic-bezier(.6,0,.2,1); }
-      #splash svg { position: absolute; inset: 0; }
-      #splash .track { stroke: #eceaf7; }
-      #splash .ring { stroke: #f5a623; stroke-dasharray: 390; stroke-dashoffset: 390; animation: splash-fill 1.6s cubic-bezier(.2,.7,.3,1) forwards; transition: stroke-dashoffset .25s ease-out, opacity .2s ease .25s; }
-      /* Welcome under the logo: "Welcome" and the shop's name rise in, one after the other. */
-      #splash .welcome { position: absolute; top: calc(50% + 78px); left: 0; right: 0; text-align: center; font-family: Inter, 'Segoe UI', system-ui, sans-serif; }
-      #splash .hello { margin: 0; font-size: 15px; font-weight: 500; color: #6b7a8d; letter-spacing: .02em; opacity: 0; animation: splash-rise .6s cubic-bezier(.2,.7,.3,1) .35s forwards; }
-      #splash .shop { margin: 4px 0 0; font-size: 26px; font-weight: 700; color: #1a1446; opacity: 0; animation: splash-rise .7s cubic-bezier(.2,.7,.3,1) .6s forwards; }
-      #splash .shop:empty { display: none; }
-      @keyframes splash-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-      #splash.done .welcome { opacity: 0; transition: opacity .2s; }
+      /* Opening C · Navy reveal (chosen by the owner): on navy, the gold dot circles in and settles above
+         the smile, "Nuskha" rises letter by letter, then "Welcome" and the shop's name. When the app is
+         ready the navy shrinks into a circle and the app appears underneath. Plays once. */
+      #splash { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+        background: radial-gradient(120% 90% at 50% 40%, #241c5c 0%, #1a1446 55%, #120e33 100%); color: #fff;
+        font-family: Inter, 'Segoe UI', system-ui, sans-serif; clip-path: circle(150% at 50% 45%);
+        transition: clip-path .75s cubic-bezier(.7,0,.3,1), opacity .3s ease .55s; }
       #splash[hidden] { display: none; }
-      #splash .slow { position: absolute; top: calc(50% + 150px); left: 0; right: 0; text-align: center; font: 500 14px Inter, 'Segoe UI', system-ui, sans-serif; color: #6b7a8d; opacity: 0; transition: opacity .4s; }
+      #splash .mark { position: relative; width: 160px; height: 160px; border-radius: 50%; background: #2b2370;
+        border: 2px solid rgba(255,255,255,.14); box-sizing: border-box; box-shadow: 0 24px 48px rgba(8,6,30,.35); animation: splash-pop .6s cubic-bezier(.2,.8,.3,1.2) both; }
+      #splash .mark svg { position: absolute; left: 8px; top: 8px; width: 140px; height: 140px; }
+      #splash .smile { transform-origin: 70px 76px; animation: splash-smile .55s cubic-bezier(.2,.8,.3,1.15) .25s both; }
+      /* The gold dot: solid, no glow, on whole pixels so it stays sharp on any screen (4K included). */
+      #splash .dot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #f5a623;
+        animation: splash-orbit 1.05s cubic-bezier(.45,0,.2,1) both; backface-visibility: hidden; }
+      #splash .word { margin: 0; font-size: 48px; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+      #splash .word span { display: inline-block; animation: splash-rise .5s cubic-bezier(.2,.7,.3,1) both; }
+      #splash .word span:nth-child(1) { animation-delay: .55s } #splash .word span:nth-child(2) { animation-delay: .6s }
+      #splash .word span:nth-child(3) { animation-delay: .65s } #splash .word span:nth-child(4) { animation-delay: .7s }
+      #splash .word span:nth-child(5) { animation-delay: .75s } #splash .word span:nth-child(6) { animation-delay: .8s }
+      /* Welcome under the logo, with the shop's name. */
+      #splash .welcome { text-align: center; min-height: 64px; }
+      #splash .hello { margin: 0; font-size: 15px; font-weight: 500; color: rgba(255,255,255,.62); letter-spacing: .04em; animation: splash-rise .5s cubic-bezier(.2,.7,.3,1) 1s both; }
+      #splash .shop { margin: 6px 0 0; font-size: 26px; font-weight: 700; color: #f5b93a; animation: splash-rise .55s cubic-bezier(.2,.7,.3,1) 1.15s both; }
+      #splash .shop:empty { display: none; }
+      #splash .slow { position: absolute; bottom: 12%; left: 0; right: 0; text-align: center; font-size: 14px; font-weight: 500; color: rgba(255,255,255,.6); opacity: 0; transition: opacity .4s; }
       #splash.slow .slow { opacity: 1; }
-      #splash.done .ring { animation: none; stroke-dashoffset: 0; opacity: 0; }
-      #splash.done .ring-wrap { transform: translate(calc(-50vw + 64px), calc(-50vh + 56px)) scale(.34); }
-      #splash.done { opacity: 0; pointer-events: none; }
+      #splash.done { clip-path: circle(0% at 50% 45%); opacity: 0; pointer-events: none; }
       #splash.done .slow { opacity: 0; }
-      @keyframes splash-fill { to { stroke-dashoffset: 58; } }
+      @keyframes splash-pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+      @keyframes splash-smile { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+      @keyframes splash-orbit {
+        0%   { transform: rotate(0deg) translateX(96px) rotate(0deg) translateY(0); opacity: 0; }
+        10%  { opacity: 1; }
+        70%  { transform: rotate(540deg) translateX(96px) rotate(-540deg) translateY(0); }
+        100% { transform: rotate(630deg) translateX(0) rotate(-630deg) translateY(-16px); opacity: 1; } }
+      @keyframes splash-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
       @media (prefers-reduced-motion: reduce) {
-        #splash .ring { animation: none; stroke-dashoffset: 0; }
-        #splash .hello, #splash .shop { animation: none; opacity: 1; }
-        #splash.done .ring-wrap { transform: none; }
-        #splash, #splash .ring-wrap { transition: opacity .2s; }
+        #splash .mark, #splash .smile, #splash .word span, #splash .hello, #splash .shop { animation: none; }
+        #splash .dot { animation: none; transform: translateY(-16px); }
+        #splash { transition: opacity .25s; clip-path: none; }
       }
     </style>
   </head>
   <body>
     <div id="splash" role="status" aria-label="Nuskha is opening">
-      <div class="ring-wrap">
-        <svg width="120" height="120" viewBox="0 0 140 140" aria-hidden="true" style="transform: rotate(-90deg)">
-          <circle class="track" cx="70" cy="70" r="62" fill="none" stroke-width="5"></circle>
-          <circle class="ring" cx="70" cy="70" r="62" fill="none" stroke-width="5" stroke-linecap="round"></circle>
+      <div class="mark" aria-hidden="true">
+        <svg width="140" height="140" viewBox="0 0 140 140" shape-rendering="geometricPrecision">
+          <!-- The Nuskha smile (public/icon.svg), white on navy -->
+          <path class="smile" d="M43.4 63.75C43.4 88.75 54.4 98.1 70 98.1C85.6 98.1 96.6 88.75 96.6 63.75" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round"></path>
         </svg>
-        <svg width="120" height="120" viewBox="0 0 140 140" aria-hidden="true" shape-rendering="geometricPrecision">
-          <!-- The exact Nuskha logo (public/icon.svg), vector: sharp on any screen, 4K included -->
-          <g transform="translate(20 20) scale(1.5625)">
-            <circle cx="32" cy="32" r="32" fill="#1a1446"></circle>
-            <path d="M15 28C15 44 22 50 32 50C42 50 49 44 49 28" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"></path>
-            <circle cx="32" cy="22" r="5.5" fill="#f5a623"></circle>
-          </g>
-        </svg>
+        <span class="dot"></span>
       </div>
+      <p class="word" translate="no" aria-label="Nuskha"><span>N</span><span>u</span><span>s</span><span>k</span><span>h</span><span>a</span></p>
       <div class="welcome"><p class="hello">Welcome</p><p class="shop" translate="no"></p></div>
       <div class="slow">Still opening… the shop computer may be starting up.</div>
     </div>

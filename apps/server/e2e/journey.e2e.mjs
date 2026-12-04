@@ -65,6 +65,7 @@ check('new PC: Nuskha starts and asks for setup, licensing on', st0.ready === fa
 
 const browser = await chromium.launch({ channel: 'msedge', headless: !process.argv.includes('--headed') });
 const page = await browser.newPage({ viewport: { width: 1366, height: 820 } });
+await page.addInitScript(() => { try { localStorage.setItem('nuskha.office.menu', 'open'); } catch {} }); // full menu, as these tests click page names
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -105,7 +106,7 @@ try {
   const stocked = Number(await page.locator('.stat', { hasText: 'Stock added' }).locator('.stat-value').textContent());
   check('inventory imported with stock', stocked > 100, `${stocked} medicines with stock`);
   await page.getByRole('button', { name: 'Done' }).click();
-  await page.getByRole('button', { name: 'New sale' }).last().click();
+  await page.getByRole('button', { name: /^Counter/ }).last().click();
   await page.getByLabel('Opening cash (Rs)').fill('3000');
   await page.getByRole('button', { name: 'Open shift' }).click();
   const search = page.getByPlaceholder(/Scan barcode or type medicine/);

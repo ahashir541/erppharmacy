@@ -5,6 +5,8 @@ export interface Staff {
   id: string;
   name: string;
   kind: 'owner' | 'staff';
+  /** Profile picture (small JPEG data URL), or none. */
+  photo?: string | null;
   pin_hash: string;
   locked_until: string | null;
   idle_lock_seconds: number | null;
@@ -22,7 +24,7 @@ export interface PosContext {
   next_invoice_seq: number;
   next_return_seq: number;
   staff: Staff[];
-  settings: { rounding_step: number; receipt_width: 58 | 80; receipt_footer: string | null; shop_type?: 'pharmacy' | 'store'; writable?: boolean };
+  settings: { rounding_step: number; receipt_width: 58 | 80; receipt_footer: string | null; shop_type?: 'pharmacy' | 'store'; writable?: boolean; ai?: boolean; default_discount_pct?: number };
   today: string;
 }
 
@@ -148,6 +150,8 @@ export interface PosBackend extends OfficeBackend {
   customers(query: string): Promise<CustomerHit[]>;
   startSession(userId: string, sessionId: string): Promise<void>;
   pinFailure(userId: string): Promise<void>;
+  /** The person signed in on this PC changes their own profile picture ('' removes it). */
+  setMyPhoto(sessionId: string, photo: string): Promise<void>;
   endSession(sessionId: string, reason: 'logout' | 'idle_lock'): Promise<void>;
   openShift(drawerId: string, openingFloat: number, sessionId: string): Promise<string>;
   closeShift(drawerSessionId: string, counted: number, sessionId: string): Promise<void>;

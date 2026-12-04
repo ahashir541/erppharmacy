@@ -34,7 +34,7 @@ bucket_definitions:
         from product_prices where tenant_id = bucket.tenant_id and price_kind in ('retail', 'min_sale')
       - select id, tenant_id, product_id, batch_number, expiry_date, price_unit_id, mrp, retail_price from batches where tenant_id = bucket.tenant_id
       - select id, tenant_id, batch_id, branch_id, source, reason, lifted_at from batch_blocks where tenant_id = bucket.tenant_id
-      - select id, tenant_id, full_name, full_name_ur, kind, status, preferred_language, idle_lock_seconds, allowed_hours from users where tenant_id = bucket.tenant_id
+      - select id, tenant_id, full_name, full_name_ur, kind, status, preferred_language, idle_lock_seconds, allowed_hours, photo from users where tenant_id = bucket.tenant_id
       - select id, tenant_id, name, template_code, archived_at from roles where tenant_id = bucket.tenant_id
       - select id, tenant_id, role_id, permission_code, allowed, needs_approval, limit_value from role_permissions where tenant_id = bucket.tenant_id
       - select id, tenant_id, user_id, role_id, branch_id, archived_at from user_roles where tenant_id = bucket.tenant_id

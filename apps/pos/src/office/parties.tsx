@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { errorText, toPaisa } from '../util.ts';
 import { waPhone } from '../wa.ts';
-import { messages, RegularMedicines, sendWa, useWaSettings, WaIcon } from './whatsapp.tsx';
+import { messages, RegularMedicines, sendUdhaarWa, sendWa, useWaSettings, WaIcon } from './whatsapp.tsx';
 import { csvButton, DateRange, dateOf, Modal, money, monthStart, PageHead, Stat, Table, useLoad, useSubmit, type Col, type PageProps, Skel } from './ui.tsx';
 
 /** Where money can come from or go to: an open cash drawer, or a bank / wallet account. */
@@ -103,9 +103,10 @@ export function Khata(props: PageProps & { type: 'customer_account' | 'supplier'
     setWaMsg(null);
     try {
       const days = c.oldest_bill ? Math.max(0, Math.round((Date.parse(props.today) - Date.parse(c.oldest_bill)) / 86_400_000)) : 0;
-      await sendWa(props, 'udhaar_reminder', c.phone, m.udhaar({ name: c.name, balance: Number(c.balance), days, oldest_bill: c.oldest_bill }),
+      const said = await sendUdhaarWa(props, c.phone, { name: c.name, balance: Number(c.balance) }, m.pharmacy,
+        m.udhaar({ name: c.name, balance: Number(c.balance), days, oldest_bill: c.oldest_bill }),
         { related_type: 'customer_account', related_id: props.id, balance: c.balance });
-      setWaMsg({ text: 'Reminder opened in WhatsApp. Press Send there.' });
+      setWaMsg({ text: said });
     } catch (e) { setWaMsg({ text: errorText(e), bad: true }); }
   };
   const receipt = async () => {

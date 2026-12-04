@@ -41,7 +41,7 @@ async function munshiData(db: PGlite, owner: Claims) {
   for (const [fn, args, rows] of calls) {
     try {
       let v = await asPrincipal(db, owner, (tx) => callFunction(tx, fn, args, rows));
-      if (Array.isArray(v)) v = v.slice(0, fn === 'office_invoices' ? 150 : 80);
+      if (Array.isArray(v)) v = v.slice(0, fn === 'office_invoices' ? 40 : 25);   // small = fast answers
       out[fn.replace(/^office_/, '')] = v;
     } catch { /* a list this owner cannot see: leave it out */ }
   }
@@ -67,7 +67,7 @@ export async function aiCall(db: PGlite, licenceToken: string | null, owner: Cla
   let res: Response;
   try {
     res = await fetch(`${CLOUD.url}/functions/v1/nuskha-ai`, {
-      method: 'POST', signal: AbortSignal.timeout(60_000),
+      method: 'POST', signal: AbortSignal.timeout(task === 'munshi' ? 25_000 : 60_000),
       headers: { 'Content-Type': 'application/json', apikey: CLOUD.anon_key, Authorization: `Bearer ${CLOUD.anon_key}` },
       body: JSON.stringify(payload),
     });

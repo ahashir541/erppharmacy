@@ -30,6 +30,7 @@ for (let i = 0; ; i++) {
 
 const browser = await chromium.launch({ channel: 'msedge', headless: !process.argv.includes('--headed') });
 const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+await page.addInitScript(() => { try { localStorage.setItem('nuskha.office.menu', 'open'); } catch {} }); // full menu, as these tests click page names
 const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 let captured = null;
@@ -118,7 +119,7 @@ try {
   check('delete removes the delivery', await edited.first().waitFor({ state: 'detached', timeout: 15_000 }).then(() => true, () => false));
 
   // ---- POS: Complete sale in view, and a used bill number does not stop the sale ----
-  await page.getByRole('button', { name: 'New sale' }).last().click();
+  await page.getByRole('button', { name: /^Counter/ }).last().click();
   await page.getByLabel('Opening cash (Rs)').fill('5000');
   await page.getByRole('button', { name: 'Open shift' }).click();
   const search = page.getByPlaceholder(/Scan barcode or type medicine/);
@@ -130,7 +131,7 @@ try {
     await page.waitForTimeout(500);
   };
   await sell();
-  const btn = page.locator('.pay-sticky');
+  const btn = page.locator('.posc-complete');
   const r = await btn.boundingBox();
   if (shots) await page.screenshot({ path: path.join(shots, '103-pos.png') });
   check('Complete sale is on screen without scrolling (1366×768)', !!r && r.y + r.height <= 768, r ? `bottom at ${Math.round(r.y + r.height)} px` : 'not found');

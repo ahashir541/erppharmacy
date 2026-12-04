@@ -14,7 +14,7 @@
 .nav-item.soon .nav-label { color: var(--color-text-muted); }
 .nav-icon { width: 24px; text-align: center; font-size: 16px; flex-shrink: 0; }
 .nav-soon { margin-inline-start: auto; font-size: 10px; text-transform: uppercase; color: var(--color-text-muted); border: 1px solid var(--color-border); border-radius: 4px; padding: 0 4px; }
-.collapsed .nav-item { justify-content: center; }
+.collapsed .sidebar .nav-item { justify-content: center; }
 .sidebar-foot { border-top: 1px solid var(--color-border); padding: var(--space-3); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .who-block { display: grid; }
 
@@ -584,3 +584,152 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .top-foot { margin: 12px 0 0; }
 :root[data-theme='dark'] .top-list .rank, :root[data-theme='dark'] .top-bar { background: rgba(255,255,255,.08); }
 :root[data-theme='dark'] .top-list li:first-child .rank, :root[data-theme='dark'] .top-list li:first-child .top-bar span { background: #8f88ff; color: #10142a; }
+
+/* Best sellers: rings on the left, the ranked list beside them (same colours). */
+.rings-card .best { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 22px; align-items: center; margin-top: 6px; }
+.rings-card .rings { width: 168px; margin: 0; }
+.rings-card .rings-center strong { font-size: 24px; color: #1a1446; }
+.rings-card .rings-center span { font-size: 11px; }
+.ring-arc { animation: ring-draw .9s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes ring-draw { from { stroke-dasharray: 0 var(--c); } }
+.rings-card .top-list { gap: 10px; margin: 0; }
+@media (max-width: 1350px) { .rings-card .best { grid-template-columns: 130px minmax(0, 1fr); gap: 14px; } .rings-card .rings { width: 130px; } }
+@media (prefers-reduced-motion: reduce) { .ring-arc { animation: none; } }
+
+/* The slim menu rail (default): round icons, the open page in a gold circle, like the counter's rail. */
+.office.collapsed { grid-template-columns: 84px minmax(0, 1fr); }
+.office.collapsed .sidebar-head { border-bottom: 0; padding: 16px 8px 6px; }
+.office.collapsed .sidebar nav { padding: 6px 0; display: flex; flex-direction: column; align-items: center; }
+.office.collapsed .sidebar .nav-group { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 6px 0; }
+.office.collapsed .sidebar .nav-group + .nav-group { border-top: 1px solid #f0f1f6; }
+.office.collapsed .sidebar .nav-group:empty { display: none; }
+.office.collapsed .sidebar .nav-item { width: 46px; height: 46px; min-height: 46px; padding: 0; margin: 0; border-radius: 50%; justify-content: center; }
+.office.collapsed .sidebar .nav-item.on { background: #f5b93a; color: #1a1446; box-shadow: 0 6px 16px rgba(245, 185, 58, .35); }
+.office.collapsed .sidebar .nav-item:hover:not(.on) { background: #f3f2fb; }
+.office.collapsed .sidebar-foot { flex-direction: column; border-top: 0; padding: 12px 8px 16px; }
+.office.collapsed .sidebar-foot .link-btn { width: 46px; height: 46px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #f6f5fc; }
+
+/* Dashboard fits one screen on a laptop or a PC: the cards share the window's height
+   (the week's bars stretch or shrink), nothing is cut off at the bottom. */
+@media (min-width: 1101px) and (min-height: 560px) {
+  .dash-grid { flex: none; height: max(540px, calc(100% - 92px)); grid-template-rows: auto minmax(0, 1fr); }
+  .dash-grid > .dash-card { min-height: 0; overflow: hidden; }
+  .dash-grid .week-chart { height: auto; flex: 1; min-height: 110px; }
+  .dash-grid .watch { flex: 1; min-height: 0; align-content: space-evenly; gap: 2px; }
+  .dash-grid .watch button { padding-top: 7px; padding-bottom: 7px; }
+  .dash-grid .dash-card { gap: 10px; }
+  .kpi { padding: 14px 18px; gap: 4px; }
+  .kpi .kpi-icon { width: 36px; height: 36px; border-radius: 12px; }
+  .kpi-value { font-size: 28px; }
+  .rings-card .best { margin-top: 0; }
+}
+@media (min-width: 1101px) and (max-height: 820px) {
+  .dash-grid .watch .kpi-icon { display: none; }
+  .dash-grid .watch button { padding-top: 4px; padding-bottom: 4px; }
+  .dash-grid .dash-card { padding-top: 14px !important; padding-bottom: 14px !important; }
+  .kpi .kpi-icon { display: none; }
+  .rings-card .rings { width: 130px; } .rings-card .best { grid-template-columns: 130px minmax(0, 1fr); }
+}
+
+/* Best sellers: just the rings, big and centred; the details open on Reports. */
+.rings-card .rings-only { all: unset; box-sizing: border-box; position: relative; display: block; width: min(240px, 100%); aspect-ratio: 1; margin: 4px auto 0; cursor: pointer; border-radius: 50%; }
+.rings-card .rings-only:focus-visible { outline: 3px solid rgba(26,20,70,.25); outline-offset: 6px; }
+.rings-card .rings-only svg { width: 100%; height: 100%; display: block; }
+.rings-card .rings-only g { transition: opacity .15s; }
+.rings-card .rings-only g.dim { opacity: .3; }
+.rings-card .rings-only .rings-center { position: absolute; inset: 22%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
+.rings-card .rings-only .rings-center strong { font-size: 26px; font-weight: 800; color: #1a1446; line-height: 1.1; }
+.rings-card .rings-only .rings-center span { font-size: 12px; color: var(--color-text-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 1101px) and (max-height: 820px) { .rings-card .rings-only { width: min(200px, 100%); } }
+
+/* To do */
+.nav-item { position: relative; }
+.nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #e0533d; color: #fff; font: 700 11px/20px Inter, sans-serif; text-align: center; }
+.office-shell.collapsed .nav-badge, .nav-item .nav-icon + .nav-badge { position: absolute; top: 2px; right: 6px; margin: 0; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; box-shadow: 0 0 0 2px #1a1446; }
+.nav-item .nav-label ~ .nav-badge { position: static; box-shadow: none; }
+.todo-pill { display: inline-flex; align-items: center; gap: 8px; border: 0; background: #fff4dc; color: #7a4d00; border-radius: 999px; padding: 0 12px; min-height: 34px; font: 600 14px Inter, sans-serif; cursor: pointer; flex: none; }
+.todo-pill svg { width: 16px; height: 16px; }
+.todo-pill b { background: #e0533d; color: #fff; border-radius: 999px; padding: 0 7px; font-size: 12px; line-height: 20px; }
+.todo-panel { padding: 8px 0; }
+.todo-list { list-style: none; margin: 0; padding: 0; }
+.todo-row { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid #eef0f5; }
+.todo-row:last-child { border-bottom: 0; }
+.todo-tick { width: 26px; height: 26px; border-radius: 8px; border: 2px solid #c5c9d8; background: #fff; display: inline-flex; align-items: center; justify-content: center; color: #fff; cursor: pointer; flex: none; }
+.todo-tick:hover { border-color: #1a1446; }
+.todo-tick.on { background: #217a52; border-color: #217a52; }
+.todo-ico { width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.todo-ico svg { width: 20px; height: 20px; }
+.tone-red .todo-ico { background: #fde8e5; color: #b3261e; }
+.tone-amber .todo-ico { background: #fff4dc; color: #8a5a00; }
+.tone-navy .todo-ico { background: #eceafb; color: #1a1446; }
+.tone-green .todo-ico { background: #e6f5ee; color: #217a52; }
+.todo-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.todo-text strong { font-size: 15px; }
+.todo-text .muted { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo-go { flex: none; }
+.todo-list.done .todo-text strong { text-decoration: line-through; color: #6b7487; }
+.todo-done-head { padding: 14px 20px 4px; border-top: 1px solid #eef0f5; }
+.todo-empty { padding: 40px 20px; text-align: center; display: flex; flex-direction: column; gap: 6px; }
+.office .collapse-btn { width: 38px; height: 38px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: #5b6678; background: #f4f5fa; border: 1px solid #e8eaf2; transition: background .15s, color .15s; }
+.office .collapse-btn:hover { background: #eceafb; color: #1a1446; border-color: #d9d6f3; }
+
+/* Nuskha AI · design A: the chat fills the page, what needs doing sits beside it */
+.munshi-a { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start; }
+@media (max-width: 1150px) { .munshi-a { grid-template-columns: minmax(0, 1fr); } }
+.munshi-a .munshi-chat { position: sticky; top: 0; min-height: calc(100vh - 140px); grid-template-rows: auto minmax(0, 1fr) auto auto auto; }
+.munshi-a .munshi-msgs { max-height: none; min-height: 0; overflow: auto; }
+.munshi-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.munshi-side .panel { padding: 16px; }
+.munshi-msg.munshi { background: #fff !important; border: 1px solid #eceef4; box-shadow: 0 1px 3px rgba(26,20,70,.05); max-width: 78%; display: flex; flex-direction: column; gap: 10px; }
+.munshi-text { white-space: pre-wrap; }
+.munshi-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: min(420px, 100%); }
+.munshi-nums > div { background: #f6f5fb; border-radius: 12px; padding: 8px 12px; }
+.munshi-nums small { display: block; color: #5b6678; font-size: 12px; }
+.munshi-nums b { font-size: 19px; color: #1a1446; }
+.munshi-bars { display: flex; flex-direction: column; gap: 6px; }
+.munshi-bar { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(60px, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+.munshi-bar .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.munshi-bar .track { height: 10px; border-radius: 6px; background: #f1f0f8; overflow: hidden; }
+.munshi-bar .track i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #f5a623, #f8c35c); }
+.munshi-bar .v { font-weight: 600; color: #1a1446; }
+.munshi-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.munshi-acts .chip { background: #fff; border: 1.5px solid #dcdaf0; color: #1a1446; font-weight: 600; padding: 6px 12px; text-transform: none; }
+.munshi-ask { align-items: center; }
+.munshi-mic { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 1.5px solid #e2e0f2; background: #f6f5fc; color: #1a1446; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background .15s; }
+.munshi-mic:hover { background: #ecebf8; }
+.munshi-mic.live { background: #e0533d; border-color: #e0533d; color: #fff; animation: munshi-pulse 1.2s ease-in-out infinite; }
+.munshi-stop { width: 14px; height: 14px; border-radius: 3px; background: #fff; }
+@keyframes munshi-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(224,83,61,.45); } 50% { box-shadow: 0 0 0 10px rgba(224,83,61,0); } }
+@media (prefers-reduced-motion: reduce) { .munshi-mic.live { animation: none; } }
+.todo-list.mini .todo-row { padding: 10px 0; gap: 10px; }
+.todo-list.mini .todo-ico { width: 32px; height: 32px; border-radius: 10px; }
+.todo-list.mini .todo-ico svg { width: 16px; height: 16px; }
+.todo-list.mini .todo-text strong { font-size: 14px; }
+
+/* Profile pictures: the owner's face in the menu, and each person's in Team (click to change). */
+.who-face { width: 36px; height: 36px; background: #ecebf8; color: #1a1446; font-size: 13px; }
+.sidebar-foot .who-block { flex: 1; min-width: 0; }
+.team-who { display: flex; align-items: center; gap: 10px; }
+.team-face { width: 36px; height: 36px; background: #ecebf8; color: #1a1446; font-size: 13px; }
+
+/* Best sellers (1.2.12): thin rings with a clear centre, and the ranked list beside them in the same colours. */
+.rings-card .best { grid-template-columns: 176px minmax(0, 1fr); }
+.rings-card .best .rings-only { width: 176px; margin: 0; }
+.rings-card .rings-only .rings-center { inset: 27%; }
+.rings-card .rings-only .rings-center strong { font-size: 22px; line-height: 1.1; color: #1a1446; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rings-card .rings-only .rings-center span { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rings-card .ring-legend { gap: 9px; min-width: 0; }
+.rings-card .ring-legend li { grid-template-columns: 10px minmax(0, 1fr) auto; gap: 9px; font-size: 13px; cursor: default; transition: opacity .15s; }
+.rings-card .ring-legend li.dim { opacity: .35; }
+.rings-card .ring-legend i { width: 10px; height: 10px; border-radius: 50%; }
+@media (max-width: 1350px) { .rings-card .best { grid-template-columns: 140px minmax(0, 1fr); } .rings-card .best .rings-only { width: 140px; } }
+
+/* 1.2.12: the to-do card beside Nuskha AI keeps every row inside it (icon | text | button), at any text size. */
+.munshi-side .panel { overflow: hidden; }
+.todo-list.mini .todo-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; }
+.todo-list.mini .todo-text strong { overflow-wrap: anywhere; }
+.todo-list.mini .todo-row > .btn { white-space: nowrap; padding: 0 12px; min-height: 30px; font-size: 13px; }
+
+/* 1.2.12: the chat fits the window and scrolls inside; the question box always stays in view. */
+.munshi-a .munshi-chat { height: calc(100vh - 150px); min-height: 420px; }
+.munshi-a .munshi-msgs { overscroll-behavior: contain; scroll-behavior: smooth; }

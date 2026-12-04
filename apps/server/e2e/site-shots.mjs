@@ -81,7 +81,7 @@ const SEED = `(async () => {
 })()`;
 
 async function signIn(page) {
-  await page.getByText('Who is selling?').waitFor({ timeout: 120_000 });
+  await page.getByText('Select your profile').waitFor({ timeout: 120_000 });
   await page.locator('#splash').waitFor({ state: 'detached', timeout: 15_000 }).catch(() => {});
   await wait(2500);
   await shot(page, 'signin');
@@ -108,7 +108,7 @@ async function practice() {
     await shot(page, name);
   }
   // The counter with a bill on it.
-  await page.getByRole('button', { name: /New sale/ }).first().click();
+  await page.getByRole('button', { name: /^Counter/ }).first().click();
   const open = page.getByRole('button', { name: 'Open shift' });
   if (await open.isVisible({ timeout: 4000 }).catch(() => false)) { await page.getByLabel(/Opening cash/).fill('5000'); await open.click(); }
   const search = page.getByPlaceholder(/medicine|search/i).first();
@@ -126,7 +126,7 @@ async function practice() {
   await p2.goto(`${dev}/src/util.ts`);
   await p2.evaluate(SEED);
   await p2.goto(dev);
-  await p2.getByText('Who is selling?').waitFor({ timeout: 120_000 });
+  await p2.getByText('Select your profile').waitFor({ timeout: 120_000 });
   await p2.getByText('Syed Hashir Ali').first().click();
   await p2.keyboard.type('1470'); await p2.keyboard.press('Enter');
   await p2.getByRole('heading', { name: 'Dashboard' }).waitFor({ timeout: 30_000 });
@@ -185,19 +185,19 @@ async function ai() {
 
   await page.getByRole('button', { name: 'Nuskha AI' }).first().click();
   await wait(1500);
-  const box = page.getByPlaceholder(/Nuskha AI se poochhein/);
-  await box.fill('Aaj kitni sale hui aur kya khatam ho raha hai?');
-  await page.getByRole('button', { name: 'Poochho' }).click();
+  const box = page.getByLabel('Ask Nuskha AI');
+  await box.fill('What is running low?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
   await page.getByText(/Aaj 23 bill/).waitFor({ timeout: 10_000 });
   await wait(800);
   await shot(page, 'ai');
 
-  await page.getByRole('button', { name: 'New sale' }).last().click();
+  await page.getByRole('button', { name: /^Counter/ }).last().click();
   await page.getByLabel('Opening cash (Rs)').fill('5000');
   await page.getByRole('button', { name: 'Open shift' }).click();
-  await page.getByRole('button', { name: /Voice/ }).click();
+  await page.getByRole('button', { name: /Speak the order/ }).click();
   await wait(1500);
-  await page.getByRole('button', { name: /Stop/ }).click();
+  await page.getByRole('button', { name: /Stop recording/ }).click();
   await page.getByRole('heading', { name: /Voice order/ }).waitFor({ timeout: 15_000 });
   await page.getByText('Finding in stock').waitFor({ state: 'detached', timeout: 15_000 });
   await wait(600);

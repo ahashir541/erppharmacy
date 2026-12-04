@@ -917,5 +917,14 @@ export const SIGNATURES: Record<string, string[]> = {
     "p_user",
     "p_role",
     "p_branch"
-  ]
+  ],
+  "set_my_photo": [
+    "p_session",
+    "p_photo"
+  ],
+  "set_user_photo": [
+    "p_user",
+    "p_photo"
+  ],
+  "office_me": []
 };

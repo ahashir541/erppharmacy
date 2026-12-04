@@ -9,6 +9,7 @@ import { installZoomKeys } from './zoom.ts';
 import './tokens.css';
 import './styles.css';
 import './office/office.css';
+import './theme-dark-auto.css';
 import './theme-dark.css';
 
 applyDisplayPrefs();

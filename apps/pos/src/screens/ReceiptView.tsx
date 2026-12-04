@@ -54,7 +54,7 @@ export function ReceiptView(props: { r: ReceiptData; width?: 58 | 80; returnNote
       {props.returnNote && <div className="rc-udhaar">{props.returnNote}</div>}
       <footer className="rc-foot">
         {r.footer && <div>{r.footer}</div>}
-        <div className="rc-thanks">Thank you · شکریہ</div>
+        <div className="rc-thanks">Thank you for your visit</div>
         <div className="rc-powered"><img src="/icon.svg" alt="" width="14" height="14" /> Nuskha</div>
       </footer>
     </div>

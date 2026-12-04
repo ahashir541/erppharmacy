@@ -51,6 +51,7 @@ check('Supabase: pharmacy set up', !!tenant);
 
 const browser = await chromium.launch({ channel: 'msedge', headless: !process.argv.includes('--headed') });
 const page = await browser.newPage({ viewport: { width: 1366, height: 820 } });
+await page.addInitScript(() => { try { localStorage.setItem('nuskha.office.menu', 'open'); } catch {} }); // full menu, as these tests click page names
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -88,7 +89,7 @@ try {
   await page.locator('.modal input.pin-input, [role=dialog] input.pin-input').fill('4826');
   await page.getByRole('button', { name: 'Save PIN' }).click();
   check('owner sets a counter PIN', await page.getByText('Set', { exact: true }).first().waitFor({ timeout: 20_000 }).then(() => true, () => false));
-  await page.getByRole('button', { name: 'New sale' }).last().click();
+  await page.getByRole('button', { name: /^Counter/ }).last().click();
   await page.waitForTimeout(1500);
   await shot('counter-link');
   const link = page.getByRole('button', { name: 'Link this PC' });
@@ -99,14 +100,14 @@ try {
     if (!(await nm.inputValue())) await nm.fill('Counter 1');
     await link.click();
   }
-  const pinScreen = await page.getByText('Who is selling?').waitFor({ timeout: 40_000 }).then(() => true, () => false);
+  const pinScreen = await page.getByText('Select your profile').waitFor({ timeout: 40_000 }).then(() => true, () => false);
   check('this PC is linked as a counter (staff PIN screen)', pinScreen);
   if (!pinScreen) await shot('after-link');
   await page.locator('.pin-input').fill('4826');
   await page.keyboard.press('Enter');
   // The owner lands in the back office; the sale starts from New sale.
   await page.getByRole('heading', { name: 'Dashboard' }).waitFor({ timeout: 30_000 }).catch(() => {});
-  if (await page.getByRole('button', { name: 'New sale' }).last().isVisible().catch(() => false)) await page.getByRole('button', { name: 'New sale' }).last().click();
+  if (await page.getByRole('button', { name: /^Counter/ }).last().isVisible().catch(() => false)) await page.getByRole('button', { name: /^Counter/ }).last().click();
   await page.getByLabel('Opening cash (Rs)').fill('3000');
   await page.getByRole('button', { name: 'Open shift' }).click();
   const search = page.getByPlaceholder(/Scan barcode or type medicine/);

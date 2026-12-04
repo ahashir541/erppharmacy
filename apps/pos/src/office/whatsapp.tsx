@@ -10,6 +10,7 @@ import { errorText } from '../util.ts';
 import { amt, DEFAULTS, fill, openWa, reorderText, setWaMode, signature, summaryText, waDate, waMode, waPhone, type WaLang, type WaMode } from '../wa.ts';
 import { ProductPicker } from './purchases.tsx';
 import { printUdhaarLetter } from '../letter.ts';
+import { rupees, udhaarCard } from './udhaar-card.ts';
 import { dateOf, money, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type PageProps, Skel } from './ui.tsx';
 
 export interface WaSettings {
@@ -30,17 +31,56 @@ export const useWaSettings = (props: PageProps) => useLoad(() => props.db.office
 /** Message builders that use the owner's language, wording and signature. */
 export function messages(s: WaSettings) {
   const sign = signature(s.pharmacy, s.number);
-  const lang = s.language ?? 'ur';
+  const lang: WaLang = 'en';
   return {
     udhaar: (r: { name: string; balance: number; days: number; oldest_bill: string | null }) =>
-      fill(s.template_udhaar || DEFAULTS.udhaar[lang], { name: r.name, amount: amt(r.balance), days: r.days, since: waDate(r.oldest_bill), pharmacy: s.pharmacy, sign }),
+      fill(s.template_udhaar || DEFAULTS.udhaar[lang], { name: r.name, amount: rupees(r.balance), days: r.days, since: waDate(r.oldest_bill), pharmacy: s.pharmacy, sign }),
     receipt: (name: string, paid: number, balance: number, date: string) =>
       fill(DEFAULTS.receipt[lang], { name, paid: amt(paid), balance: amt(balance), date: waDate(date), pharmacy: s.pharmacy, sign }),
     refill: (r: { name: string; medicine: string }) =>
       fill(s.template_refill || DEFAULTS.refill[lang], { name: r.name, medicine: r.medicine, pharmacy: s.pharmacy, sign }),
     sign,
     lang,
+    pharmacy: s.pharmacy,
   };
+}
+
+/**
+ * Udhaar reminder with its picture. WhatsApp lets no app attach a picture to a chat by itself, so:
+ *  - on a phone (share sheet with files): one share with the picture and the message → pick the customer;
+ *  - on a computer: the picture goes on the clipboard and the customer's chat opens with the message typed;
+ *    Ctrl+V there adds the picture (the message becomes its caption), then Send.
+ * Call it straight from the click: the clipboard and the new window need it.
+ * Returns what to tell the person.
+ */
+export async function sendUdhaarWa(props: PageProps, phone: string | null, r: { name: string; balance: number }, pharmacy: string, body: string,
+                                   extra: Record<string, unknown> = {}): Promise<string> {
+  const to = waPhone(phone);
+  if (!to) throw new Error('This customer has no valid mobile number. Add one like 03001234567.');
+  const picture = udhaarCard({ amountPaisa: Number(r.balance), pharmacy });
+  let how = '';
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  if (touch && typeof navigator.canShare === 'function') {
+    try {
+      const file = new File([await picture], `Nuskha-reminder-${r.name.replace(/[^\w]+/g, '-')}.png`, { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], text: body });
+        how = 'shared';
+      }
+    } catch (e) { if ((e as Error)?.name === 'AbortError') return 'Not sent.'; }
+  }
+  if (!how) {
+    try {
+      // The promise is handed over at once (inside the click); Chromium waits for the picture.
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': picture })]);
+      how = 'clipboard';
+    } catch { how = 'text'; }
+    openWa(to, body);
+  }
+  await props.db.ownerCall('log_whatsapp', { kind: 'udhaar_reminder', to_phone: to, body, ...extra });
+  return how === 'shared' ? `Reminder for ${r.name} shared. Pick ${r.name} in WhatsApp and send.`
+    : how === 'clipboard' ? `${r.name}'s chat is open with the message. Press Ctrl+V to add the picture, then Send.`
+      : `Reminder for ${r.name} opened in WhatsApp. Press Send there.`;
 }
 
 /** Opens WhatsApp first (still inside the click), then logs the message. */
@@ -95,9 +135,9 @@ function UdhaarReminders(props: PageProps & { s: WaSettings }) {
   const send = async (r: DueRow) => {
     setMsg(null);
     try {
-      await sendWa(props, 'udhaar_reminder', r.phone, m.udhaar(r), { related_type: 'customer_account', related_id: r.account_id, balance: r.balance });
+      const said = await sendUdhaarWa(props, r.phone, r, m.pharmacy, m.udhaar(r), { related_type: 'customer_account', related_id: r.account_id, balance: r.balance });
       setSent((x) => ({ ...x, [r.account_id]: true }));
-      setMsg({ text: `Reminder for ${r.name} opened in WhatsApp. Press Send there.` });
+      setMsg({ text: said });
     } catch (e) { setMsg({ text: errorText(e), bad: true }); }
   };
   const toggle = async (r: DueRow, on: boolean) => {
@@ -189,7 +229,7 @@ function Reorder(props: PageProps & { s: WaSettings }) {
     }
     return [...g.values()];
   }, [list.data]);
-  const text = (items: ReorderRow[]) => reorderText(props.s.language ?? 'ur', props.s.pharmacy, props.today,
+  const text = (items: ReorderRow[]) => reorderText('en', props.s.pharmacy, props.today,
     items.map((x) => ({ name: x.name, stock: Number(x.stock), unit: x.base_unit })), signature(props.s.pharmacy, props.s.number));
   const send = async (g: (typeof groups)[number]) => {
     setMsg(null);
@@ -237,7 +277,7 @@ export function useSummary(props: PageProps, s: WaSettings | null) {
   const text = useMemo(() => {
     if (!d.data || !s) return null;
     const [dash, low, due, refills] = d.data;
-    return summaryText(s.language ?? 'ur', s.pharmacy, props.today, {
+    return summaryText('en', s.pharmacy, props.today, {
       sales: dash.periods.today.sales, bills: dash.periods.today.bills, profit: dash.periods.today.gross_profit ?? null,
       given: dash.udhaar_given_today, collected: dash.udhaar_collected_today, cash: dash.cash_in_open_drawers, owed: dash.udhaar_receivable,
       low: low.length, expiring: dash.expiring_90_days_cost, remindersDue: due.filter((r) => r.due).length, refillsDue: refills.length,
@@ -291,7 +331,7 @@ function History(props: PageProps) {
 // ---- Setup -----------------------------------------------------------------------------------
 function Setup(props: PageProps & { s: WaSettings; onSaved: () => void }) {
   const s = props.s;
-  const [f, setF] = useState({ number: s.number ?? '', owner: s.owner_number ?? '', lang: s.language ?? 'ur', interval: String(s.interval_days ?? 7),
+  const [f, setF] = useState({ number: s.number ?? '', owner: s.owner_number ?? '', lang: 'en', interval: String(s.interval_days ?? 7),
     udhaar: s.template_udhaar ?? '', refill: s.template_refill ?? '' });
   const [mode, setMode] = useState<WaMode>(waMode());
   const [saved, setSaved] = useState('');
@@ -315,13 +355,11 @@ function Setup(props: PageProps & { s: WaSettings; onSaved: () => void }) {
   return (
     <div className="grid-2">
       <section className="panel">
-        <div className="panel-title">Numbers and language</div>
+        <div className="panel-title">Numbers</div>
         <form className="stack" onSubmit={save.submit}>
           <label className="field"><span>Pharmacy WhatsApp number</span><input value={f.number} onChange={(e) => set('number', e.target.value)} placeholder="03001234567" /></label>
           <label className="field"><span>Owner's number (daily summary)</span><input value={f.owner} onChange={(e) => set('owner', e.target.value)} placeholder={s.owner_phone ?? '03001234567'} /></label>
           <div className="form-grid">
-            <label className="field"><span>Message language</span><select value={f.lang} onChange={(e) => set('lang', e.target.value)}>
-              <option value="ur">اردو (Urdu)</option><option value="roman">Roman Urdu</option><option value="en">English</option></select></label>
             <label className="field"><span>Remind again after (days)</span><input inputMode="numeric" value={f.interval} onChange={(e) => set('interval', e.target.value)} /></label>
           </div>
           <label className="field"><span>Open WhatsApp on this PC with</span><select value={mode} onChange={(e) => { setMode(e.target.value as WaMode); setSaved(''); }}>
@@ -338,7 +376,7 @@ function Setup(props: PageProps & { s: WaSettings; onSaved: () => void }) {
       </section>
       <section className="panel">
         <div className="panel-title">Preview: udhaar reminder</div>
-        <pre className="wa-preview" dir={f.lang === 'ur' ? 'rtl' : 'ltr'}>{preview}</pre>
+        <pre className="wa-preview" dir="ltr">{preview}</pre>
         <p className="muted small">Messages are sent from the WhatsApp that is open on this PC or phone. For fully automatic sending without pressing Send, Nuskha needs a WhatsApp Business API account; ask us when you want it.</p>
       </section>
     </div>

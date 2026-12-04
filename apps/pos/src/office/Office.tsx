@@ -2,6 +2,7 @@
 // sync status) and the pages. The POS is one click (or Ctrl+K → "POS") away.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AppProps, Session } from '../App.tsx';
+import { PhotoButton } from '../photo.tsx';
 import { Approvals, Settings, Team } from './admin.tsx';
 import { Accounts, Expenses, Reports } from './money.tsx';
 import { Customers, Suppliers } from './parties.tsx';
@@ -10,18 +11,22 @@ import { Dashboard, Invoices, Shifts } from './sales.tsx';
 import { StockCounts } from './counts.tsx';
 import { Munshi } from './munshi.tsx';
 import { WhatsApp } from './whatsapp.tsx';
+import { TodoPage, useTodoCount } from './todo.tsx';
+import { ModeSwitch } from '../modeswitch.tsx';
+import { WindowControls } from '../winframe.tsx';
 import { Expiry, Movements, Products } from './stock.tsx';
 import type { PageProps } from './ui.tsx';
 import { NavIcon } from './icons.tsx';
 import { SizeControl } from './SizeControl.tsx';
 
-const LABEL_UR: Record<string, string> = {"dashboard": "ڈیش بورڈ", "pos": "نئی فروخت", "munshi": "نسخہ AI", "invoices": "فروخت اور بل", "customers": "گاہک اور ادھار", "whatsapp": "واٹس ایپ یاد دہانیاں", "shifts": "شفٹیں", "products": "ادویات اور اسٹاک", "expiry": "میعاد", "counts": "اسٹاک گنتی", "movements": "اسٹاک کی آمد و رفت", "suppliers": "سپلائرز", "purchases": "خریداری", "expenses": "اخراجات", "accounts": "حسابات", "reports": "رپورٹس", "approvals": "منظوریاں اور الرٹس", "team": "عملہ", "settings": "ترتیبات"};
+const LABEL_UR: Record<string, string> = {"dashboard": "ڈیش بورڈ", "todo": "کرنے کے کام", "pos": "نئی فروخت", "munshi": "نسخہ AI", "invoices": "فروخت اور بل", "customers": "گاہک اور ادھار", "whatsapp": "واٹس ایپ یاد دہانیاں", "shifts": "شفٹیں", "products": "ادویات اور اسٹاک", "expiry": "میعاد", "counts": "اسٹاک گنتی", "movements": "اسٹاک کی آمد و رفت", "suppliers": "سپلائرز", "purchases": "خریداری", "expenses": "اخراجات", "accounts": "حسابات", "reports": "رپورٹس", "approvals": "منظوریاں اور الرٹس", "team": "عملہ", "settings": "ترتیبات"};
 const GROUP_LABEL_UR: Record<string, string> = {"Overview": "جائزہ", "Sales": "فروخت", "Inventory": "اسٹاک", "Purchasing": "خریداری", "Money": "رقم", "Admin": "انتظام"};
 
 interface NavItem { key: string; label: string; icon: string; group: string; render?: (p: PageProps) => ReactNode; soon?: boolean }
 
 const NAV: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', icon: '▦', group: 'Overview', render: (p) => <Dashboard {...p} /> },
+  { key: 'todo', label: 'To do', icon: '☑', group: 'Overview', render: (p) => <TodoPage {...p} /> },
   { key: 'pos', label: 'POS / New sale', icon: '⌁', group: 'Overview' },
   { key: 'munshi', label: 'Nuskha AI', icon: '✦', group: 'Overview', render: (p) => <Munshi {...p} /> },
   { key: 'invoices', label: 'Sales & invoices', icon: '≡', group: 'Sales', render: (p) => <Invoices {...p} /> },
@@ -42,6 +47,10 @@ const NAV: NavItem[] = [
   { key: 'settings', label: 'Settings', icon: '⚙', group: 'Admin', render: (p) => <Settings {...p} /> },
 ];
 
+const MENU_KEY = 'nuskha.office.menu';
+/** The rail shows the pages used every day; the rest are one click away (open the menu, or Ctrl+K). */
+const RAIL = new Set(['dashboard', 'todo', 'pos', 'invoices', 'customers', 'products', 'purchases', 'reports', 'settings']);
+
 // Pages the owner's live view (read-only copy from the shop PC) can show.
 const VIEW_PAGES = new Set(['dashboard', 'invoices', 'customers', 'shifts', 'products', 'expiry', 'movements', 'suppliers', 'purchases']);
 
@@ -50,11 +59,24 @@ export function Office(props: AppProps & { session: Session; onOpenPos: () => vo
   // Owner laptop: read-only shows a few pages; signed in with the PIN, everything but the counter.
   const NAV_HERE = props.viewOnly ? NAV.filter((n) => (props.viewOnly!.readOnly === false ? n.key !== 'pos' && n.key !== 'counts' : VIEW_PAGES.has(n.key))) : NAV;
   const [page, setPage] = useState('dashboard');
-  const [collapsed, setCollapsed] = useState(() => window.innerWidth < 1200);
+  // The menu starts as a slim rail of icons (the owner's choice); opening it is remembered on this PC.
+  const [collapsed, setCollapsedState] = useState(() => { try { return localStorage.getItem(MENU_KEY) !== 'open'; } catch { return true; } });
+  const setCollapsed = (f: (c: boolean) => boolean) => setCollapsedState((c) => {
+    const n = f(c);
+    try { localStorage.setItem(MENU_KEY, n ? 'rail' : 'open'); } catch { /* private window */ }
+    return n;
+  });
   const [palette, setPalette] = useState(false);
   const [keysHelp, setKeysHelp] = useState(false);
+  // The owner's own photo (the counter list has it; on Nuskha Cloud it is read once here).
+  const [myPhoto, setMyPhoto] = useState<string | null>(props.session.staff.photo ?? null);
+  useEffect(() => {
+    if (props.session.staff.photo !== undefined) return;
+    props.backend.office<{ photo: string | null } | null>('me').then((m) => { if (m?.photo) setMyPhoto(m.photo); }, () => {});
+  }, [props.backend, props.session.staff.photo]);
   const pageProps: PageProps = useMemo(() => ({ db: props.backend, branchId: props.ctx.branch.id, today: props.ctx.today, go: (k) => setPage(k) }),
     [props.backend, props.ctx]);
+  const todos = useTodoCount(pageProps);
 
   const go = (key: string) => {
     if (key === 'pos') { props.onOpenPos(); return; }
@@ -106,7 +128,10 @@ export function Office(props: AppProps & { session: Session; onOpenPos: () => vo
             <span className="brand-mark">N</span>
             {!collapsed && <span className="brand-name">Nuskha</span>}
           </button>
-          <button type="button" className="icon-btn collapse-btn" aria-label={collapsed ? 'Expand menu' : 'Collapse menu'} onClick={() => setCollapsed((c) => !c)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden style={{ transform: collapsed ? 'rotate(180deg)' : undefined }}><path d="M15 6l-6 6 6 6" /></svg></button>
+          <button type="button" className="icon-btn collapse-btn" aria-label={collapsed ? 'Open the full menu' : 'Make the menu slim'} title={collapsed ? 'Open the full menu' : 'Make the menu slim'} onClick={() => setCollapsed((c) => !c)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="3" y="4" width="18" height="16" rx="3.5" /><path d="M9.5 4v16" />{collapsed ? <path d="M5.8 9h1.1M5.8 12h1.1M5.8 15h1.1" /> : <path d="M15.5 10l-2 2 2 2" />}
+            </svg></button>
         </div>
         <nav>
           {groups.map((g) => (
@@ -116,30 +141,37 @@ export function Office(props: AppProps & { session: Session; onOpenPos: () => vo
                   {G(g)}<span className="nav-chevron" aria-hidden>›</span>
                 </button>
               )}
-              {(collapsed || !folded[g] || current.group === g) && SIDE.filter((n) => n.group === g).map((n) => (
+              {(collapsed || !folded[g] || current.group === g) && SIDE.filter((n) => n.group === g && (!collapsed || RAIL.has(n.key) || page === n.key)).map((n) => (
                 <button key={n.key} type="button" title={L(n)} className={`nav-item${page === n.key ? ' on' : ''}${n.soon ? ' soon' : ''}`} onClick={() => go(n.key)}>
                   <span className="nav-icon" aria-hidden><NavIcon name={n.key} /></span>
                   {!collapsed && <span className="nav-label">{L(n)}</span>}
                   {!collapsed && n.soon && <span className="nav-soon">next</span>}
+                  {n.key === 'todo' && todos > 0 && <span className="nav-badge" aria-label={`${todos} to do`}>{todos}</span>}
                 </button>
               ))}
             </div>
           ))}
         </nav>
         <div className="sidebar-foot">
+          <PhotoButton key={myPhoto ?? ''} className="who-face" name={props.session.staff.name} photo={myPhoto}
+                       save={async (p) => { await props.backend.ownerCall('set_user_photo', props.session.staff.id, p); props.session.staff.photo = p; setMyPhoto(p || null); }} />
           {!collapsed && <div className="who-block"><strong>{props.session.staff.name}</strong><span className="muted small">Owner</span></div>}
-          <button type="button" className="link-btn" onClick={props.onSignOut}>{collapsed ? '⏻' : 'Sign out'}</button>
+          <button type="button" className="link-btn" onClick={props.onSignOut} title="Sign out" aria-label="Sign out">{collapsed
+            ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0" /></svg>
+            : 'Sign out'}</button>
         </div>
       </aside>
       <div className="office-main">
         <header className="office-top">
           <div className="branch-switch" title="Branch">{props.ctx.pharmacy} · <strong>{props.ctx.branch.name}</strong></div>
+          {!props.viewOnly && <ModeSwitch mode="office" onOffice={() => {}} onCounter={props.onOpenPos} />}
           <button type="button" className="global-search" onClick={() => setPalette(true)}>
             <span aria-hidden>⌕</span> Search or jump to… <kbd>Ctrl K</kbd>
           </button>
+          {todos > 0 && <button type="button" className="todo-pill" onClick={() => go('todo')} title="What needs you today"><NavIcon name="todo" /> To do <b>{todos}</b></button>}
           <SizeControl />
-          <button type="button" className="link-btn" onClick={props.onToggleLang}>{props.lang === 'ur' ? 'English' : 'اردو'}</button>
-          {!props.viewOnly && <button type="button" className="btn primary new-sale" onClick={props.onOpenPos}><NavIcon name="pos" /> New sale <kbd>F2</kbd></button>}
+
+          <WindowControls inline />
         </header>
         <main className="office-content">
           {props.viewOnly?.banner}

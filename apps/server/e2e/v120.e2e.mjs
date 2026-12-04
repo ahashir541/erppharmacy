@@ -34,6 +34,7 @@ const browser = await chromium.launch({ channel: 'msedge', headless: !process.ar
   args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, permissions: ['microphone'] });
 const page = await ctx.newPage();
+await page.addInitScript(() => { try { localStorage.setItem('nuskha.office.menu', 'open'); } catch {} }); // full menu, as these tests click page names
 const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 const aiCalls = []; const learned = [];
@@ -49,8 +50,19 @@ await page.route('**/api/ai', async (route) => {
     : body.task === 'rx'
       ? { doctor: 'Ahmed', lines: [{ read: 'Brufn 400', name: 'Brufen', strength: '400mg', dose: '1 tablet three times a day after meals', days: 5, qty: 15, confidence: 0.9 },
                                    { read: 'Klrcid ?', name: 'Klaricid', strength: '', confidence: 0.3 }] }
-      : { answer: 'Aaj 1 bill, sale Rs 38.' };
+      : { answer: 'Focus on your best sellers.' };
   return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ result, used: 1, limit: 2000 }) });
+});
+// This test shop has Nuskha Pro (in a real shop the licence from HQ says so): mic and camera are on.
+await page.route('**/api/call', async (route) => {
+  let fn = '';
+  try { fn = JSON.parse(route.request().postData() ?? '{}').fn; } catch { /* not JSON */ }
+  if (fn !== 'pos_context') return route.fallback();
+  const r = await route.fetch();
+  const j = await r.json();
+  const ctx = j.r;
+  if (ctx?.settings) ctx.settings.ai = true;
+  return route.fulfill({ response: r, json: j });
 });
 await page.route('**/api/ai/learn', async (route) => { learned.push(JSON.parse(route.request().postData() ?? '{}')); return route.fallback(); });
 
@@ -89,22 +101,26 @@ try {
   // ---- Munshi ----
   await page.getByRole('button', { name: 'Nuskha AI' }).first().click();
   await page.getByText('Regular customers found').waitFor();
-  await page.getByPlaceholder(/Nuskha AI se poochhein/).fill('Aaj kitni sale hui?');
-  await page.getByRole('button', { name: 'Poochho' }).click();
-  check('Munshi answers in the chat', await page.getByText('Aaj 1 bill, sale Rs 38.').waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  await page.getByLabel('Ask Nuskha AI').fill('How much did we sell today?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  check('Munshi answers everyday questions on this PC (no internet call)', await page.getByText(/^No sale yet today\./).waitFor({ timeout: 10_000 }).then(() => true, () => false)
+    && !aiCalls.includes('munshi'));
+  await page.getByLabel('Ask Nuskha AI').fill('How can I grow the business?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  check('Munshi answers in the chat', await page.getByText('Focus on your best sellers.', { exact: true }).waitFor({ timeout: 10_000 }).then(() => true, () => false));
   check('Munshi lists load (monthly reminders, found regulars)', await page.getByText('No regular customer').waitFor({ timeout: 15_000 }).then(() => true, () => false)
     && await page.getByText('Nothing new yet').waitFor({ timeout: 15_000 }).then(() => true, () => false));
   check('Munshi shows the uses left', await page.getByText(/1999 of 2000 Nuskha AI uses left/).isVisible());
   if (shots) await page.screenshot({ path: path.join(shots, '120-munshi.png') });
 
   // ---- Counter: voice ----
-  await page.getByRole('button', { name: 'New sale' }).last().click();
+  await page.getByRole('button', { name: /^Counter/ }).last().click();
   await page.getByLabel('Opening cash (Rs)').fill('5000');
   await page.getByRole('button', { name: 'Open shift' }).click();
-  await page.getByRole('button', { name: /Voice/ }).waitFor({ timeout: 20_000 });
-  await page.getByRole('button', { name: /Voice/ }).click();
+  await page.getByRole('button', { name: /Speak the order/ }).waitFor({ timeout: 20_000 });
+  await page.getByRole('button', { name: /Speak the order/ }).click();
   await page.waitForTimeout(1500);
-  await page.getByRole('button', { name: /Stop/ }).click();
+  await page.getByRole('button', { name: /Stop recording/ }).click();
   await page.getByRole('heading', { name: /Voice order/ }).waitFor({ timeout: 15_000 });
   await page.getByText('Finding in stock').waitFor({ state: 'detached', timeout: 15_000 });
   const voiceRows = await page.locator('.ai-table tbody tr').count();

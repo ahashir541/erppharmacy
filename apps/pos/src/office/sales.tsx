@@ -4,6 +4,7 @@ import { receiptData } from '../screens/Dialogs.tsx';
 import { ReceiptView } from '../screens/ReceiptView.tsx';
 import { NavIcon } from './icons.tsx';
 import { WhatsAppToday } from './whatsapp.tsx';
+import { REPORT_OPEN_KEY } from './money.tsx';
 import { csvButton, DateRange, dateOf, Modal, money, PageHead, Stat, Table, timeOf, useLoad, type Col, type PageProps } from './ui.tsx';
 
 interface Dash {
@@ -46,38 +47,61 @@ function Kpi(props: { label: string; value: string; sub: string; icon: string; b
 
 const bills = (n: number) => `${n} bill${n === 1 ? '' : 's'}`;
 
-/** Best sellers this month: a ranked list, each bar against the No. 1 seller, with how many were sold. */
+// No. 1 in Nuskha gold, then navy from strong to light: one clear order.
+const RING = ['#f5a623', 'var(--mark-1, #1a1446)', 'var(--mark-2, #3d3590)', 'var(--mark-3, #6b63c4)', 'var(--mark-4, #a7a2e3)'];
+
+/** Best sellers this month: only the rings (each ring = a product against the No. 1 seller, in Nuskha's
+ *  navy and gold). Pointing at a ring shows its name and amount; clicking opens Reports → sales by product. */
 function TopRings(props: { items: Dash['top_products']; monthSales: number; bills: number; go: (k: string) => void }) {
   const top = props.items.slice(0, 5);
   const best = Math.max(1, ...top.map((t) => Number(t.sales)));
   const share = Math.round((top.reduce((s, t) => s + Number(t.sales), 0) / Math.max(1, props.monthSales)) * 100);
+  const [hover, setHover] = useState<number | null>(null);
+  const open = () => { try { sessionStorage.setItem(REPORT_OPEN_KEY, 'sales_product'); } catch { /* ignore */ } props.go('reports'); };
+  const h = hover !== null ? top[hover] : undefined;
   return (
     <section className="panel dash-card rings-card" aria-label="Best sellers this month">
-      <div className="dash-head"><div><div className="dash-title">Best sellers</div><div className="muted small">This month, by sales</div></div>
-        <button type="button" className="link-btn small" onClick={() => props.go('products')}>All →</button></div>
+      <div className="dash-head"><div><div className="dash-title">Best sellers</div><div className="muted small">This month · top {top.length}</div></div>
+        <button type="button" className="link-btn small" onClick={open}>Details →</button></div>
       {top.length === 0 ? <div className="empty">No sales this month yet. Make a sale on the POS.</div> : (
-        <>
-          <ol className="top-list">
-            {top.map((t, i) => (
-              <li key={t.name}>
-                <span className="rank">{i + 1}</span>
-                <div className="top-main">
-                  <div className="top-row"><span className="name raw" title={t.name}>{t.name}</span><span className="amt">{money(t.sales).replace(/\.00$/, '')}</span></div>
-                  <div className="top-bar"><span style={{ width: `${Math.max(3, Math.round((Number(t.sales) / best) * 100))}%`, animationDelay: `${i * 80}ms` }} /></div>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <p className="muted small top-foot">These {top.length} make {share}% of this month's sales · {props.bills.toLocaleString('en-PK')} bills</p>
-        </>
+        <div className="best">
+        <button type="button" className="rings rings-only" onClick={open} onMouseLeave={() => setHover(null)}
+                aria-label={`Best sellers: ${top.map((t, i) => `${i + 1}. ${t.name} ${money(t.sales)}`).join(', ')}. Open the details.`}>
+          <svg viewBox="0 0 200 200" aria-hidden>
+            {top.map((t, i) => {
+              const r = 92 - i * 12;   // thin rings with a clear centre for the figure
+              const c = 2 * Math.PI * r;
+              const part = Math.min(1, Number(t.sales) / best) * 0.92;   // No. 1 is almost a full circle
+              return (
+                <g key={t.name} transform="rotate(-90 100 100)" onMouseEnter={() => setHover(i)} className={hover !== null && hover !== i ? 'dim' : ''}>
+                  <circle cx="100" cy="100" r={r} fill="none" stroke="var(--ring-track, #eef0f6)" strokeWidth="8" />
+                  <circle className="ring-arc" cx="100" cy="100" r={r} fill="none" stroke={RING[i]} strokeWidth="8" strokeLinecap="round"
+                          strokeDasharray={`${Math.max(part * c, 3)} ${c}`} style={{ ['--c' as string]: `${c}`, animationDelay: `${i * 110}ms` }} />
+                </g>
+              );
+            })}
+          </svg>
+          <span className="rings-center">
+            {h ? <><strong className="raw">{money(h.sales).replace(/\.00$/, '')}</strong><span className="raw">{h.name}</span></>
+               : <><strong>{share}%</strong><span>of sales</span></>}
+          </span>
+        </button>
+        <ol className="ring-legend">
+          {top.map((t, i) => (
+            <li key={t.name} className={hover !== null && hover !== i ? 'dim' : ''} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+              <i style={{ background: RING[i] }} /><span className="name" title={t.name}>{t.name}</span><span className="amt">{money(t.sales).replace(/\.00$/, '')}</span>
+            </li>))}
+        </ol>
+        </div>
       )}
     </section>
   );
 }
 
 /** Last 7 days of sales: rounded bars, today in navy, a tooltip on the day you point at. */
-function WeekBars(props: PageProps) {
-  const { data } = useLoad(() => props.db.office<Array<{ day: string; sales: number; bills: number }>>('sales_trend', props.today), []);
+type Trend = Array<{ day: string; sales: number; bills: number }>;
+function WeekBars(props: PageProps & { data: Trend | null }) {
+  const data = props.data;
   const [hover, setHover] = useState<number | null>(null);
   if (!data) return <section className="panel dash-card"><div className="skeleton" style={{ height: 230 }} /></section>;
   const max = Math.max(1, ...data.map((d) => Number(d.sales)));
@@ -86,7 +110,7 @@ function WeekBars(props: PageProps) {
   return (
     <section className="panel dash-card" aria-label="Sales in the last 7 days">
       <div className="dash-head"><div><div className="dash-title">Sales this week</div><div className="muted small">{money(total)} · {bills(data.reduce((s, d) => s + Number(d.bills), 0))} in 7 days</div></div>
-        <span className="legend"><span className="dot" style={{ background: '#1a1446' }} />Today <span className="dot" style={{ background: '#b9b5e6' }} />Other days</span></div>
+        <span className="legend"><span className="dot" style={{ background: 'var(--mark-1, #1a1446)' }} />Today <span className="dot" style={{ background: 'var(--mark-soft, #b9b5e6)' }} />Other days</span></div>
       <div className="week-chart">
         <div className="y-axis" aria-hidden>{ticks.map((t, i) => <span key={i}>{t >= 1000 ? `${Math.round(t / 1000)}k` : t}</span>)}</div>
         <div className="week-bars">
@@ -111,9 +135,9 @@ function WeekBars(props: PageProps) {
 /** Money that needs watching, each with a bar to compare their size. */
 function MoneyWatch(props: { data: Dash; go: (k: string) => void }) {
   const rows = [
-    { label: 'Udhaar to collect', v: Number(props.data.udhaar_receivable ?? 0), icon: 'customers', page: 'customers', color: '#f5a623' },
-    { label: 'Cash in open drawers', v: Number(props.data.cash_in_open_drawers ?? 0), icon: 'expenses', page: 'shifts', color: '#1a1446' },
-    { label: 'Owed to suppliers', v: Number(props.data.supplier_payable ?? 0), icon: 'suppliers', page: 'suppliers', color: '#5b52c9' },
+    { label: 'Credit to collect', v: Number(props.data.udhaar_receivable ?? 0), icon: 'customers', page: 'customers', color: '#f5a623' },
+    { label: 'Cash in open drawers', v: Number(props.data.cash_in_open_drawers ?? 0), icon: 'expenses', page: 'shifts', color: 'var(--mark-1, #1a1446)' },
+    { label: 'Owed to suppliers', v: Number(props.data.supplier_payable ?? 0), icon: 'suppliers', page: 'suppliers', color: 'var(--mark-3, #5b52c9)' },
     { label: 'Expiring in 90 days', v: Number(props.data.expiring_90_days_cost ?? 0), icon: 'expiry', page: 'expiry', color: '#d14343' },
   ];
   const max = Math.max(1, ...rows.map((r) => r.v));
@@ -136,15 +160,15 @@ function MoneyWatch(props: { data: Dash; go: (k: string) => void }) {
 
 export function Dashboard(props: PageProps) {
   const { data, error } = useLoad(() => props.db.ownerCall<Dash>('owner_dashboard'), []);
+  // The week's bars load at the same time as the rest, not after it.
+  const trend = useLoad(() => props.db.office<Trend>('sales_trend', props.today), []);
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <div className="dash-grid" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="kpi"><span className="skeleton skel-cell" style={{ width: '40%' }} /><span className="skeleton skel-big" /></div>)}</div>;
   const p = data.periods;
-  const hour = new Date().getHours();
-  const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const margin = p.today.margin_bp !== null && p.today.margin_bp !== undefined ? `${(p.today.margin_bp / 100).toFixed(1)}% margin` : 'no sales yet';
   return (
     <>
-      <PageHead title="Dashboard" showSub sub={`${hello} · ${new Date(data.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`} />
+      <PageHead title="Dashboard" showSub sub={`${new Date(data.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`} />
       <div className="dash-grid">
         <div className="kpi-grid">
           <Kpi hero label="Sales today" value={money(p.today.sales).replace(/\.00$/, '')} sub={`${bills(p.today.bills)} · vs yesterday`} icon="pos" bp={p.today.change_bp} onClick={() => props.go('invoices')} />
@@ -153,7 +177,7 @@ export function Dashboard(props: PageProps) {
           <Kpi label="This month" value={money(p.month.sales).replace(/\.00$/, '')} sub={`Profit ${money(p.month.gross_profit).replace(/\.00$/, '')}`} icon="dashboard" bp={p.month.change_bp} onClick={() => props.go('reports')} />
         </div>
         <TopRings items={data.top_products} monthSales={Number(p.month.sales)} bills={p.month.bills} go={props.go} />
-        <WeekBars {...props} />
+        <WeekBars {...props} data={trend.data ?? null} />
         <MoneyWatch data={data} go={props.go} />
       </div>
       <WhatsAppToday {...props} />

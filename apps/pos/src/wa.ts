@@ -50,22 +50,16 @@ export const amt = (paisa: number | string | null | undefined) => rsShort(Number
 /** The line under every message: the pharmacy and its WhatsApp number. */
 export const signature = (pharmacy: string, number: string | null | undefined) => (number ? `${pharmacy} · ${number}` : pharmacy);
 
+// Nuskha writes every message in plain, professional English.
+const UDHAAR = 'Dear {name},\n\nThis is a friendly reminder that {amount} is outstanding on your account. Please clear the balance at your earliest convenience.\n\nThank you,\n{pharmacy}';
+const RECEIPT = 'Dear {name},\n\n{pharmacy} has received your payment of {paid} on {date}. Thank you.\nRemaining balance: {balance}\n\n{sign}';
+const REFILL = 'Dear {name},\n\nYour {medicine} may be running low. Visit {pharmacy} for a refill, or reply to this message and we will have it ready.\n\n{sign}';
+const same = (t: string): Record<WaLang, string> => ({ ur: t, roman: t, en: t });
+
 export const DEFAULTS: Record<'udhaar' | 'receipt' | 'refill', Record<WaLang, string>> = {
-  udhaar: {
-    ur: 'السلام علیکم {name}،\n{pharmacy} میں آپ کے کھاتے میں {amount} باقی ہیں، جو {days} دن سے ہیں ({since} سے)۔\nمہربانی فرما کر جلد ادائیگی کر دیں۔ شکریہ!\n{sign}',
-    roman: 'Assalam-o-Alaikum {name},\n{pharmacy} mein aap ke khaate mein {amount} baqi hain, jo {days} din se hain ({since} se).\nMehrbani kar ke jald ada kar dein. Shukriya!\n{sign}',
-    en: 'Dear {name},\n\nThis is a courteous reminder from {pharmacy} that {amount} remains outstanding on your account, unpaid for {days} days (since {since}).\n\nWe would be grateful if you could settle it at your earliest convenience. If you have already paid, please disregard this message.\n\nKind regards,\n{sign}',
-  },
-  receipt: {
-    ur: 'السلام علیکم {name}،\n{pharmacy} کو آپ کی طرف سے {paid} موصول ہو گئے ({date})۔ شکریہ!\nباقی ادھار: {balance}\n{sign}',
-    roman: 'Assalam-o-Alaikum {name},\n{pharmacy} ko aap ki taraf se {paid} mil gaye ({date}). Shukriya!\nBaqi udhaar: {balance}\n{sign}',
-    en: 'Assalam-o-Alaikum {name},\n{pharmacy} has received {paid} from you on {date}. Thank you!\nRemaining balance: {balance}\n{sign}',
-  },
-  refill: {
-    ur: 'السلام علیکم {name}،\nآپ کی دوا {medicine} ختم ہونے والی ہوگی۔ دوبارہ لینے کے لیے {pharmacy} تشریف لائیں یا اسی نمبر پر میسج کر دیں۔\n{sign}',
-    roman: 'Assalam-o-Alaikum {name},\nAap ki dawa {medicine} khatam hone wali hogi. Dobara lene ke liye {pharmacy} tashreef laayein ya isi number par message kar dein.\n{sign}',
-    en: 'Assalam-o-Alaikum {name},\nYour medicine {medicine} may be running out. Visit {pharmacy} for a refill, or message us on this number.\n{sign}',
-  },
+  udhaar: same(UDHAAR),
+  receipt: same(RECEIPT),
+  refill: same(REFILL),
 };
 
 const L = {
@@ -75,19 +69,20 @@ const L = {
   sales: { ur: 'فروخت', roman: 'Sale', en: 'Sales' },
   bills: { ur: 'بل', roman: 'bills', en: 'bills' },
   profit: { ur: 'منافع', roman: 'Munafa', en: 'Profit' },
-  given: { ur: 'آج ادھار دیا', roman: 'Aaj udhaar diya', en: 'Udhaar given today' },
-  got: { ur: 'آج ادھار وصول', roman: 'Aaj udhaar wasool', en: 'Udhaar collected today' },
+  given: { ur: 'آج ادھار دیا', roman: 'Aaj udhaar diya', en: 'Credit given today' },
+  got: { ur: 'آج ادھار وصول', roman: 'Aaj udhaar wasool', en: 'Credit collected today' },
   cash: { ur: 'دراز میں کیش', roman: 'Drawer mein cash', en: 'Cash in drawers' },
-  owed: { ur: 'کل ادھار باقی', roman: 'Kul udhaar baqi', en: 'Total udhaar to collect' },
+  owed: { ur: 'کل ادھار باقی', roman: 'Kul udhaar baqi', en: 'Total credit to collect' },
   low: { ur: 'کم اسٹاک', roman: 'Kam stock', en: 'Low stock' },
   items: { ur: 'ادویات', roman: 'items', en: 'items' },
   exp: { ur: '90 دن میں ایکسپائری (قیمت خرید)', roman: '90 din mein expiry (cost)', en: 'Expiring in 90 days (cost)' },
-  due: { ur: 'ادھار یاد دہانیاں باقی', roman: 'Udhaar reminders baqi', en: 'Udhaar reminders due' },
+  due: { ur: 'ادھار یاد دہانیاں باقی', roman: 'Udhaar reminders baqi', en: 'Credit reminders due' },
   refills: { ur: 'ریفل باقی', roman: 'Refills baqi', en: 'Refills due' },
   summary: { ur: 'روزانہ حساب', roman: 'Roz ka hisaab', en: 'Daily summary' },
 } as const;
 
-export function reorderText(lang: WaLang, pharmacy: string, date: string, items: Array<{ name: string; stock: number; unit: string | null }>, sign: string) {
+export function reorderText(_lang: WaLang, pharmacy: string, date: string, items: Array<{ name: string; stock: number; unit: string | null }>, sign: string) {
+  const lang: WaLang = 'en';
   return [`${pharmacy} — ${L.order[lang]} · ${waDate(date)}`, L.send[lang],
     ...items.map((x, i) => `${i + 1}. ${x.name}  (${L.have[lang]}: ${x.stock}${x.unit ? ` ${x.unit}` : ''})`), '', sign].join('\n');
 }
@@ -96,7 +91,8 @@ export interface SummaryNumbers {
   sales: number; bills: number; profit?: number | null | undefined; given?: number | null | undefined; collected?: number | null | undefined; cash?: number | null | undefined;
   owed?: number | null | undefined; low: number; expiring?: number | null | undefined; remindersDue: number; refillsDue: number;
 }
-export function summaryText(lang: WaLang, pharmacy: string, date: string, n: SummaryNumbers) {
+export function summaryText(_lang: WaLang, pharmacy: string, date: string, n: SummaryNumbers) {
+  const lang: WaLang = 'en';
   const line = (k: keyof typeof L, v: string) => `• ${L[k][lang]}: ${v}`;
   return [`*${pharmacy} — ${L.summary[lang]}* · ${waDate(date)}`,
     line('sales', `${amt(n.sales)} (${n.bills} ${L.bills[lang]})`),
@@ -110,6 +106,6 @@ export function summaryText(lang: WaLang, pharmacy: string, date: string, n: Sum
 export function billText(r: ReceiptData) {
   return [`*${r.pharmacy}* — ${r.branch.name}`, `Bill ${r.invoiceNumber} · ${r.soldAt}`, r.customer ? `${r.customer}` : '', '',
     ...r.lines.map((l) => `${l.name}${l.strength ? ` ${l.strength}` : ''} × ${l.qty} ${l.unit} — ${amt(l.lineTotal)}`), '',
-    `*Total: ${amt(r.grandTotal)}*`, r.udhaar > 0 ? `Udhaar (khaata): ${amt(r.udhaar)}` : '',
-    '', 'Shukriya · شکریہ', r.branch.phone ? `☎ ${r.branch.phone}` : ''].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n').trim();
+    `*Total: ${amt(r.grandTotal)}*`, r.udhaar > 0 ? `On credit: ${amt(r.udhaar)}` : '',
+    '', 'Thank you', r.branch.phone ? `☎ ${r.branch.phone}` : ''].filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n').trim();
 }

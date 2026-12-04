@@ -88,6 +88,7 @@ export class CloudBackend implements PosBackend {
   customers(q: string) { return this.dev<CustomerHit[]>('pos_customers', q, 10); }
   async startSession(userId: string, sessionId: string) { await this.dev('start_staff_session', userId, sessionId); }
   async pinFailure(userId: string) { await this.dev('record_pin_failure', userId); }
+  async setMyPhoto(sessionId: string, photo: string) { await this.dev('set_my_photo', sessionId, photo); }
   async endSession(sessionId: string, reason: 'logout' | 'idle_lock') { await this.dev('end_staff_session', sessionId, reason); }
   openShift(drawerId: string, openingFloat: number, sessionId: string) { return this.dev<string>('open_drawer', drawerId, openingFloat, sessionId); }
   async closeShift(id: string, counted: number, sessionId: string) { await this.dev('close_drawer', id, counted, null, sessionId); }
@@ -168,9 +169,14 @@ export async function ownerContext(branchIndex = 0): Promise<PosContext & { bran
   const c = await new CloudBackend().ownerCall<{ pharmacy: string; language: 'en' | 'ur'; shop_type?: 'pharmacy' | 'store'; branches: Array<{ id: string; code: string; name: string; address: string; phone: string | null; today: string }> }>('owner_context');
   const b = c.branches[branchIndex] ?? c.branches[0];
   if (!b) throw new PosError('This pharmacy has no branch yet');
+  const cb = new CloudBackend();
+  const [ai, disc] = await Promise.all([
+    cb.ownerCall<{ enabled?: boolean }>('ai_plan').then((r) => r?.enabled === true, () => false),
+    cb.office<{ business?: { default_discount?: number | null } }>('settings', b.id).then((r) => Number(r?.business?.default_discount ?? 0) || 0, () => 0),
+  ]);
   return {
     pharmacy: c.pharmacy, language: c.language, branch: { id: b.id, code: b.code, name: b.name, address: b.address, phone: b.phone },
     device: { id: '', code: '', name: 'Web', invoice_prefix: '' }, drawers: [], open_shift: null, next_invoice_seq: 0, next_return_seq: 0,
-    staff: [], settings: { rounding_step: 100, receipt_width: 80, receipt_footer: null, shop_type: c.shop_type ?? 'pharmacy' }, today: b.today, branches: c.branches,
+    staff: [], settings: { rounding_step: 100, receipt_width: 80, receipt_footer: null, shop_type: c.shop_type ?? 'pharmacy', ai, default_discount_pct: disc }, today: b.today, branches: c.branches,
   };
 }

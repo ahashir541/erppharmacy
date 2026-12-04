@@ -89,8 +89,8 @@ function AddMedicine(props: PageProps & { onClose: () => void; onSaved: () => vo
         <label className="field"><span>Selling price of the {loose ? (Number(f.strips) > 1 ? 'box' : 'strip') : f.base_unit} (Rs)</span><input inputMode="decimal" value={f.price} onChange={(e) => set('price', e.target.value)} /></label>
         <label className="field"><span>Rack</span><input value={f.rack} onChange={(e) => set('rack', e.target.value)} placeholder="R1-S2" /></label>
         <label className="field"><span>Reorder at (smallest units)</span><input inputMode="numeric" value={f.reorder} onChange={(e) => set('reorder', e.target.value)} /></label>
-        <label className="check"><input type="checkbox" checked={f.rx} onChange={(e) => set('rx', e.target.checked)} /> Needs a prescription</label>
-        <label className="check"><input type="checkbox" checked={f.controlled} onChange={(e) => set('controlled', e.target.checked)} /> Controlled drug</label>
+        <label className="check rx-only"><input type="checkbox" checked={f.rx} onChange={(e) => set('rx', e.target.checked)} /> Needs a prescription</label>
+        <label className="check rx-only"><input type="checkbox" checked={f.controlled} onChange={(e) => set('controlled', e.target.checked)} /> Controlled drug</label>
         {error && <div className="form-error span-2">{error}</div>}
         <div className="row-actions span-2"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button><button className="btn primary" disabled={busy}>Save product</button></div>
       </form>
@@ -143,8 +143,8 @@ function EditProduct(props: PageProps & { product: ProductRow; onClose: () => vo
             <input inputMode="numeric" value={f.stock} onChange={(e) => set('stock', e.target.value.replace(/[^0-9]/g, ''))} /></label>
           <label className="field"><span>Why the stock changed (optional)</span><input value={f.reason} onChange={(e) => set('reason', e.target.value)} placeholder="Entered wrong, broken, counted again…" /></label>
           <label className="field"><span>Reorder at ({d!.base_unit ?? 'smallest unit'})</span><input inputMode="numeric" value={f.reorder} onChange={(e) => set('reorder', e.target.value.replace(/[^0-9]/g, ''))} /></label>
-          <label className="check"><input type="checkbox" checked={f.rx} onChange={(e) => set('rx', e.target.checked)} /> Needs a prescription</label>
-          <label className="check"><input type="checkbox" checked={f.controlled} onChange={(e) => set('controlled', e.target.checked)} /> Controlled drug</label>
+          <label className="check rx-only"><input type="checkbox" checked={f.rx} onChange={(e) => set('rx', e.target.checked)} /> Needs a prescription</label>
+          <label className="check rx-only"><input type="checkbox" checked={f.controlled} onChange={(e) => set('controlled', e.target.checked)} /> Controlled drug</label>
           <p className="muted small span-2">A stock change is saved as a stock correction with its reason (Stock movements), so the history stays true.</p>
           {(error || del.error) && <div className="form-error span-2">{error ?? del.error}</div>}
           <div className="row-between span-2">

@@ -566,3 +566,10 @@ div.pos-brand { cursor: default; }
 .pay-sources { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.1); }
 .pay-sources .src { height: 32px; padding: 0 12px; border-radius: 999px; border: 0; background: transparent; color: #fff; font: 600 12px Inter, system-ui, sans-serif; cursor: pointer; }
 .pay-sources .src.on { background: #fff; color: #1a1446; font-weight: 800; }
+
+/* Setup: pharmacy or general store */
+.shop-type-pick { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.shop-type-pick button { display: grid; gap: 2px; text-align: start; padding: var(--space-3); border: 2px solid var(--color-border); border-radius: 12px; background: var(--color-surface, #fff); color: inherit; cursor: pointer; }
+.shop-type-pick button.on { border-color: var(--color-brand); background: color-mix(in srgb, var(--color-brand) 8%, transparent); }
+/* A general store has no medicine-only screens. */
+[data-shop="store"] .rx-only { display: none !important; }

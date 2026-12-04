@@ -9,7 +9,7 @@ type Go = (page: 'overview' | 'pharmacies' | 'payments' | 'plans' | 'announcemen
 interface PharmacyRow {
   id: string; name: string; owner_name: string; owner_phone: string; city: string; status: string; plan: string; plan_name: string;
   trial_ends_at: string | null; grace_ends_at: string | null; read_only_from: string | null; created_at: string;
-  price: number | null; cycle: string | null; last_checkin_at: string | null; app_version: string | null; installs: number; unpaid: number; key_hint: string | null;
+  price: number | null; cycle: string | null; last_checkin_at: string | null; app_version: string | null; installs: number; unpaid: number; key_hint: string | null; shop_type?: 'pharmacy' | 'store';
 }
 interface Feature { code: string; module: string; name: string; kind?: string | undefined }
 interface Plan { id: string; code: string; name: string; price_monthly: number; price_yearly: number; trial_days: number; is_public: boolean; sort_order: number;
@@ -37,6 +37,7 @@ export function Overview(props: { go: Go }) {
   const list = useLoad(() => call<PharmacyRow[]>('pharmacies'), []);
   const d = dash.data;
   const by = (d?.tenants ?? {}) as Record<string, number>;
+  const live = (list.data ?? []).filter((p) => p.status !== 'cancelled');
   const quiet = (list.data ?? []).filter((p) => p.status !== 'cancelled' && (!p.last_checkin_at || Date.now() - Date.parse(p.last_checkin_at) > 3 * 86_400_000));
   const late = (list.data ?? []).filter((p) => ['grace', 'read_only'].includes(p.status) || p.unpaid > 0);
   const ending = (list.data ?? []).filter((p) => p.status === 'trial' && p.trial_ends_at && Date.parse(p.trial_ends_at) - Date.now() < 7 * 86_400_000)
@@ -47,7 +48,9 @@ export function Overview(props: { go: Go }) {
       {dash.error && <div className="form-error">{dash.error}</div>}
       <div className="stats">
         <Stat label="Monthly income (MRR)" value={rs(d?.mrr)} tone="good" />
-        <Stat label="Paying pharmacies" value={by.active ?? 0} sub={`${by.trial ?? 0} on trial`} />
+        <Stat label="Paying shops" value={by.active ?? 0} sub={`${by.trial ?? 0} on trial`} />
+        <Stat label="Pharmacies · General stores" value={`${live.filter((p) => p.shop_type !== 'store').length} · ${live.filter((p) => p.shop_type === 'store').length}`}
+              sub={`${live.length} shops in all`} />
         <Stat label="Payment late / read-only" value={(by.grace ?? 0) + (by.read_only ?? 0)} tone={(by.grace ?? 0) + (by.read_only ?? 0) ? 'warn' : undefined} />
         <Stat label="Overdue" value={rs(d?.overdue)} sub={`${d?.overdue_tenants ?? 0} pharmacies`} tone={Number(d?.overdue) ? 'bad' : undefined} />
         <Stat label="Collected this month" value={rs(d?.collected_this_month)} />
@@ -98,18 +101,20 @@ const FILTERS: Array<[string, string, (p: PharmacyRow) => boolean]> = [
   ['quiet', 'Not seen 3+ days', (p) => p.status !== 'cancelled' && (!p.last_checkin_at || Date.now() - Date.parse(p.last_checkin_at) > 3 * 86_400_000)],
   ['cancelled', 'Cancelled', (p) => p.status === 'cancelled'],
 ];
+const TYPES: Array<[string, string]> = [['', 'Every type'], ['pharmacy', 'Pharmacies'], ['store', 'General stores']];
 
 export function Pharmacies(props: { openId: string | null; onOpen: (id: string | null) => void }) {
   const [adding, setAdding] = useState(props.openId === 'new');
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('all');
   const [plan, setPlan] = useState('');
+  const [type, setType] = useState('');
   const list = useLoad(() => call<PharmacyRow[]>('pharmacies'), []);
   if (props.openId && props.openId !== 'new') return <PharmacyDetail id={props.openId} onBack={() => { props.onOpen(null); list.reload(); }} />;
   const all = list.data ?? [];
   const test = FILTERS.find((f) => f[0] === filter)?.[2] ?? (() => true);
   const planNames = Array.from(new Set(all.map((p) => p.plan_name))).sort();
-  const rows = all.filter(test).filter((p) => !plan || p.plan_name === plan)
+  const rows = all.filter(test).filter((p) => !plan || p.plan_name === plan).filter((p) => !type || (p.shop_type ?? 'pharmacy') === type)
     .filter((p) => !q || `${p.name} ${p.owner_name} ${p.city} ${p.owner_phone}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
@@ -122,9 +127,11 @@ export function Pharmacies(props: { openId: string | null; onOpen: (id: string |
       <div className="filters">
         <input placeholder="Search name, owner, city, phone" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={plan} onChange={(e) => setPlan(e.target.value)} aria-label="Plan"><option value="">Every plan</option>{planNames.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+        <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Type of shop">{TYPES.map(([v, l]) => (
+          <option key={v} value={v}>{l}{v ? ` (${all.filter((p) => p.status !== 'cancelled' && (p.shop_type ?? 'pharmacy') === v).length})` : ''}</option>))}</select>
       </div>
       <Table rows={list.data ? rows : null} error={list.error} onRow={(r) => props.onOpen(r.id)} empty={all.length ? 'No pharmacy matches.' : 'No pharmacies yet. Add your first one.'} cols={[
-        { label: 'Pharmacy', value: (r) => <><strong>{r.name}</strong><div className="muted small">{[r.owner_name, r.city, r.owner_phone].filter(Boolean).join(' · ')}</div></> },
+        { label: 'Shop', value: (r) => <><strong>{r.name}</strong> <span className={`pill ${r.shop_type === 'store' ? 'warn' : ''}`}>{r.shop_type === 'store' ? 'Store' : 'Pharmacy'}</span><div className="muted small">{[r.owner_name, r.city, r.owner_phone].filter(Boolean).join(' · ')}</div></> },
         { label: 'Plan', value: (r) => <>{r.plan_name}<div className="muted small">{r.price !== null ? `${rs(r.price)} / ${r.cycle === 'yearly' ? 'year' : 'month'}` : 'not billed'}</div></> },
         { label: 'Status', value: (r) => <>{pill(r.status)}{r.status === 'trial' && r.trial_ends_at && <div className="muted small">{trialText(r.trial_ends_at)}</div>}</> },
         { label: 'Unpaid', value: (r) => (r.unpaid ? <span className="bad-text">{rs(r.unpaid)}</span> : '—'), num: true },

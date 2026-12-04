@@ -894,5 +894,11 @@ export const SIGNATURES: Record<string, string[]> = {
   "save_shop_details": [
     "p_branch",
     "p"
+  ],
+  "report_staff_products": [
+    "p_from",
+    "p_to",
+    "p_staff",
+    "p_branch"
   ]
 };

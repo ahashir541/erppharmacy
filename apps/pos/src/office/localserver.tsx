@@ -98,6 +98,8 @@ export function LicencePanel(props: PageProps) {
     try {
       const l = await fn();
       setLic(l); setKey('');
+      // The check-in also brings HQ's update offer: show it now, not only after the page is opened again.
+      void serverStatus().then((s) => setUpd(s.update)).catch(() => {});
       window.dispatchEvent(new Event('nuskha:licence')); // the bar at the bottom refreshes at once
       const good = l.state === 'ok' || l.state === 'offline';
       setNotice(good

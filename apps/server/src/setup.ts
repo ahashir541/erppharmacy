@@ -28,12 +28,14 @@ async function issueToken(db: PGlite, deviceId: string): Promise<string> {
 export interface NewPharmacy {
   pharmacy: string; owner_name: string; owner_phone?: string; city?: string; branch_name: string; branch_code: string;
   address?: string; phone?: string; pin: string; counter_name?: string; footer?: string;
+  /** 'pharmacy' (default) or 'store': a general / baby store. */
+  shop_type?: string;
 }
 
 export async function setupPharmacy(db: PGlite, f: NewPharmacy): Promise<{ token: string }> {
   if (await pharmacy(db)) throw new ApiError('Nuskha is already set up on this PC', 409);
   const need = (v: string | undefined, what: string) => { if (!v || !v.trim()) throw new ApiError(`${what} is required`); return v.trim(); };
-  const name = need(f.pharmacy, 'Pharmacy name');
+  const name = need(f.pharmacy, 'Shop name');
   const owner = need(f.owner_name, 'Owner name');
   const branch = need(f.branch_name, 'Branch name');
   const code = need(f.branch_code, 'Bill prefix').toUpperCase();
@@ -60,6 +62,9 @@ export async function setupPharmacy(db: PGlite, f: NewPharmacy): Promise<{ token
     await tx.query('select app.seed_tenant_defaults($1, $2)', [tid, uid]);
     await tx.query('select app.ensure_expense_categories($1)', [tid]);
     await tx.query('insert into user_pins (user_id, tenant_id, pin_hash) values ($1, $2, $3)', [uid, tid, pinHash]);
+    if (f.shop_type === 'store') {
+      await tx.query(`insert into settings (tenant_id, key, value, created_by) values ($1, 'shop.type', '"store"'::jsonb, $2)`, [tid, uid]);
+    }
     if (f.footer?.trim()) {
       await tx.query(`insert into settings (tenant_id, key, value, created_by) values ($1, 'pos.receipt_footer', $2::jsonb, $3)`, [tid, JSON.stringify(f.footer.trim()), uid]);
     }
@@ -77,6 +82,22 @@ export async function setupDemo(db: PGlite): Promise<{ token: string }> {
   // The demo's trial would end in 14 days; locally it stays active.
   await db.query(`update tenants set status = 'active', trial_ends_at = null where id = $1`, [DEMO.tenant]);
   return { token: await issueToken(db, DEMO.device) };
+}
+
+/** The owner's PIN, checked again before erasing the whole shop. */
+export async function checkOwnerPin(db: PGlite, from: string, pin: string): Promise<void> {
+  const ph = await pharmacy(db);
+  if (!ph) throw new ApiError('Nuskha is not set up yet', 409);
+  const f = failures.get(from);
+  if (f && f.until > Date.now()) throw new ApiError(`Too many wrong PINs. Try again in ${Math.ceil((f.until - Date.now()) / 60000)} minutes.`, 429);
+  const hash = (await db.query<{ pin_hash: string }>(`
+    select p.pin_hash from users u join user_pins p on p.user_id = u.id where u.tenant_id = $1 and u.is_primary_owner`, [ph.tenant_id])).rows[0]?.pin_hash;
+  if (!hash || !(await verifyPin(pin, hash))) {
+    const n = (f?.n ?? 0) + 1;
+    failures.set(from, { n: n >= 5 ? 0 : n, until: n >= 5 ? Date.now() + 5 * 60_000 : 0 });
+    throw new ApiError("That is not the owner's PIN", 403);
+  }
+  failures.delete(from);
 }
 
 // Wrong owner PINs while linking: 5 tries, then a 5-minute wait (per network address).

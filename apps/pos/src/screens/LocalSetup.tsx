@@ -13,7 +13,10 @@ const codeFrom = (city: string, branch: string) => {
 export function SetupWizard(props: { status: ServerStatus; onDone: () => void; onOwnerHome?: () => void }) {
   const [step, setStep] = useState<'choose' | 'shop' | 'owner' | 'counter'>('choose');
   const [f, setF] = useState({ pharmacy: '', address: '', city: '', phone: '', branch_name: 'Main branch', branch_code: '', owner_name: '', owner_phone: '',
-    pin: '', pin2: '', counter_name: 'Counter 1', licence_key: '', footer: 'Get well soon. Medicines once sold can be returned within 7 days with the bill.' });
+    pin: '', pin2: '', counter_name: 'Counter 1', licence_key: '', footer: 'Get well soon. Medicines once sold can be returned within 7 days with the bill.', shop_type: 'pharmacy' as 'pharmacy' | 'store' });
+  const store = f.shop_type === 'store';
+  const pickType = (t: 'pharmacy' | 'store') => setF((x) => ({ ...x, shop_type: t,
+    footer: t === 'store' ? 'Thank you for shopping with us. Items can be exchanged within 7 days with the bill.' : 'Get well soon. Medicines once sold can be returned within 7 days with the bill.' }));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [finished, setFinished] = useState<{ licence: LicenceStatus | null; error: string | null; keyEntered: boolean } | null>(null);
@@ -93,7 +96,7 @@ export function SetupWizard(props: { status: ServerStatus; onDone: () => void; o
             <p className="muted">Your pharmacy's records stay on this PC and are backed up every night. Selling keeps working when the internet is down.</p>
             <div className="setup-choices">
               <button type="button" className="setup-choice" onClick={() => setStep('shop')}>
-                <strong>Set up my pharmacy</strong><span className="muted small">Your shop name, owner and PIN. Takes 2 minutes.</span>
+                <strong>Set up my shop</strong><span className="muted small">Pharmacy or general store: your shop name, owner and PIN. Takes 2 minutes.</span>
               </button>
               {props.onOwnerHome && (
                 <button type="button" className="setup-choice" onClick={props.onOwnerHome}>
@@ -106,8 +109,16 @@ export function SetupWizard(props: { status: ServerStatus; onDone: () => void; o
         {step !== 'choose' && <div className="setup-dots">{dots.map((d) => <span key={d} className={d === step ? 'on' : dots.indexOf(d) < dots.indexOf(step as never) ? 'done' : ''} />)}</div>}
         {step === 'shop' && (
           <form className="stack" onSubmit={next('owner')}>
-            <h1>Your pharmacy</h1>
-            <label className="field"><span>Pharmacy name *</span><input autoFocus required value={f.pharmacy} onChange={set('pharmacy')} placeholder="e.g. Al-Shifa Pharmacy" /></label>
+            <h1>Your shop</h1>
+            <div className="shop-type-pick" role="radiogroup" aria-label="Type of shop">
+              <button type="button" role="radio" aria-checked={!store} className={!store ? 'on' : ''} onClick={() => pickType('pharmacy')}>
+                <strong>Pharmacy</strong><span className="muted small">Medicines, batches, expiry, prescriptions</span>
+              </button>
+              <button type="button" role="radio" aria-checked={store} className={store ? 'on' : ''} onClick={() => pickType('store')}>
+                <strong>General store</strong><span className="muted small">Baby items, milk, cosmetics, grocery: any shop</span>
+              </button>
+            </div>
+            <label className="field"><span>{store ? 'Shop name *' : 'Pharmacy name *'}</span><input autoFocus required value={f.pharmacy} onChange={set('pharmacy')} placeholder={store ? 'e.g. Baby World' : 'e.g. Al-Shifa Pharmacy'} /></label>
             <label className="field"><span>Address (printed on bills)</span><input value={f.address} onChange={set('address')} placeholder="Shop 4, Main Road" /></label>
             <div className="form-grid">
               <label className="field"><span>City</span><input value={f.city} onChange={set('city')} placeholder="Karachi" /></label>

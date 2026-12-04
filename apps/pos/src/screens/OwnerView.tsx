@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PosBackend, PosContext } from '../backend/types.ts';
 import { tr } from '../i18n.ts';
-import { Office } from '../office/Office.tsx';
+import { Office } from '../office/lazy.tsx';
 import { errorText } from '../util.ts';
 
 const URL = (import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_OWNER_CLOUD_URL) as string | undefined;

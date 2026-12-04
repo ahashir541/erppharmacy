@@ -165,12 +165,12 @@ export class CloudBackend implements PosBackend {
 
 /** The back office's context when the owner works from a phone or a browser (no counter PC). */
 export async function ownerContext(branchIndex = 0): Promise<PosContext & { branches: Array<{ id: string; name: string }> }> {
-  const c = await new CloudBackend().ownerCall<{ pharmacy: string; language: 'en' | 'ur'; branches: Array<{ id: string; code: string; name: string; address: string; phone: string | null; today: string }> }>('owner_context');
+  const c = await new CloudBackend().ownerCall<{ pharmacy: string; language: 'en' | 'ur'; shop_type?: 'pharmacy' | 'store'; branches: Array<{ id: string; code: string; name: string; address: string; phone: string | null; today: string }> }>('owner_context');
   const b = c.branches[branchIndex] ?? c.branches[0];
   if (!b) throw new PosError('This pharmacy has no branch yet');
   return {
     pharmacy: c.pharmacy, language: c.language, branch: { id: b.id, code: b.code, name: b.name, address: b.address, phone: b.phone },
     device: { id: '', code: '', name: 'Web', invoice_prefix: '' }, drawers: [], open_shift: null, next_invoice_seq: 0, next_return_seq: 0,
-    staff: [], settings: { rounding_step: 100, receipt_width: 80, receipt_footer: null }, today: b.today, branches: c.branches,
+    staff: [], settings: { rounding_step: 100, receipt_width: 80, receipt_footer: null, shop_type: c.shop_type ?? 'pharmacy' }, today: b.today, branches: c.branches,
   };
 }

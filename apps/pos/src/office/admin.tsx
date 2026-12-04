@@ -6,6 +6,7 @@ import { RolePermissions } from './roles.tsx';
 import { SizeControl } from './SizeControl.tsx';
 import { Modal, money, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type PageProps, Skel } from './ui.tsx';
 import { Info } from './ui.tsx';
+import { isStore, shopType } from '../shop.ts';
 
 // ---- Approvals & alerts ----------------------------------------------------------------------
 interface Approval { id: string; kind: string; permission_code: string; amount: number | null; details: { summary?: string }; created_at: string; who: string; expires_at: string | null }
@@ -199,7 +200,7 @@ export function Settings(props: PageProps) {
   const local = isServer(props.db);
   type Sec = 'pharmacy' | 'bills' | 'licence' | 'backups' | 'counters' | 'owner' | 'alerts' | 'display';
   const SECTIONS: Array<[Sec, string, string, boolean]> = [
-    ['pharmacy', 'Pharmacy', 'Your shop, owner and plan', true],
+    ['pharmacy', isStore() ? 'Shop' : 'Pharmacy', 'Your shop, owner and plan', true],
     ['bills', 'Bills & receipts', 'What prints on every bill', true],
     ['licence', 'Licence & updates', 'Nuskha licence, invoices and version', local],
     ['backups', 'Backups', 'Nightly backup, second copy, backup key', local],
@@ -238,6 +239,8 @@ export function Settings(props: PageProps) {
               ) : <div className="loading-row"><span className="spinner small" /></div>}
             </section>
           )}
+          {cur[0] === 'pharmacy' && !editShop && <ShopTypePanel {...props} />}
+          {cur[0] === 'pharmacy' && !editShop && local && b && <StartFreshPanel {...props} shopName={b.name} />}
           {cur[0] === 'bills' && (
             <section className="panel">
               <div className="panel-title">Bills & receipts</div>
@@ -345,6 +348,89 @@ function ShopEditor(props: PageProps & { b: { name: string; owner_name: string; 
         <div className="row-actions"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button>
           <button className="btn primary" disabled={save.busy}>{save.busy ? 'Saving…' : 'Save'}</button></div>
       </form>
+    </section>
+  );
+}
+
+
+/** Pharmacy or general store. A store gets shop words and no medicine-only screens; switch any time. */
+function ShopTypePanel(props: PageProps) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const cur = shopType();
+  const pick = async (t: 'pharmacy' | 'store') => {
+    if (t === cur) return;
+    setBusy(true); setError(null);
+    try {
+      await props.db.ownerCall('set_setting', 'shop.type', JSON.stringify(t), null);
+      window.location.reload();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(false); }
+  };
+  return (
+    <section className="panel">
+      <div className="panel-title">Type of shop <Info text="A general store sees Product and Shop instead of Medicine and Pharmacy, and no prescription or controlled-drug screens. Your records stay the same when you switch." /></div>
+      <div className="shop-type-pick">
+        <button type="button" className={cur === 'pharmacy' ? 'on' : ''} disabled={busy} onClick={() => void pick('pharmacy')}>
+          <strong>Pharmacy</strong><span className="muted small">Medicines, prescriptions, controlled drugs</span>
+        </button>
+        <button type="button" className={cur === 'store' ? 'on' : ''} disabled={busy} onClick={() => void pick('store')}>
+          <strong>General store</strong><span className="muted small">Baby items, milk, cosmetics, grocery</span>
+        </button>
+      </div>
+      {error && <div className="form-error">{error}</div>}
+    </section>
+  );
+}
+
+/** The owner deletes the whole shop on this PC and starts Nuskha fresh. A last backup is kept. */
+function StartFreshPanel(props: PageProps & { shopName: string }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [pin, setPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const go = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isServer(props.db)) return;
+    setBusy(true); setError(null);
+    try {
+      await props.db.eraseShop(pin, name);
+      setDone(true);
+      // Nuskha restarts, erases and shows the setup screen.
+      const wait = async () => {
+        for (let i = 0; i < 60; i++) {
+          await new Promise((r) => setTimeout(r, 2000));
+          try { const s = await fetch('/api/status').then((r) => r.json()) as { ready?: boolean }; if (s.ready === false) break; } catch { /* restarting */ }
+        }
+        try { localStorage.clear(); sessionStorage.clear(); } catch { /* ignore */ }
+        window.location.href = '/';
+      };
+      void wait();
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)); setBusy(false); }
+  };
+  return (
+    <section className="panel danger-zone">
+      <div className="panel-title">Delete this shop and start fresh</div>
+      {!open ? (
+        <>
+          <p className="muted small">Erases every product, bill, customer and staff member on this PC and opens the setup screen. A last backup is saved first.</p>
+          <div className="row-actions"><button type="button" className="btn danger" onClick={() => setOpen(true)}>Delete shop…</button></div>
+        </>
+      ) : done ? (
+        <div className="loading-row"><span className="spinner small" /> Deleting and restarting Nuskha… this takes under a minute.</div>
+      ) : (
+        <form className="stack" onSubmit={(e) => void go(e)}>
+          <p className="form-error">This cannot be undone from the app. Only the backup made now can bring it back.</p>
+          <label className="field"><span>Type the shop name: <b className="raw">{props.shopName}</b></span><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
+          <label className="field"><span>Owner PIN</span><input type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
+          {error && <div className="form-error">{error}</div>}
+          <div className="row-actions">
+            <button type="button" className="btn ghost" onClick={() => { setOpen(false); setName(''); setPin(''); setError(null); }}>Cancel</button>
+            <button className="btn danger" disabled={busy || name.trim().toLowerCase() !== props.shopName.trim().toLowerCase() || pin.length < 4}>{busy ? 'Deleting…' : 'Delete everything'}</button>
+          </div>
+        </form>
+      )}
     </section>
   );
 }

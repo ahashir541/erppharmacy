@@ -19,7 +19,7 @@ import { Licence } from './licence.ts';
 import { Mirror } from './mirror.ts';
 import { aiCall, rxLearn } from './ai.ts';
 import { startupGuard, startupOk, Updater } from './updater.ts';
-import { counterFor, linkCounter, ownerClaims, pharmacy, setupPharmacy } from './setup.ts';
+import { checkOwnerPin, counterFor, linkCounter, ownerClaims, pharmacy, setupPharmacy } from './setup.ts';
 
 declare const __MEDFLOW_VERSION__: string | undefined;
 const VERSION = typeof __MEDFLOW_VERSION__ === 'string' ? __MEDFLOW_VERSION__ : '0.0.0-dev';
@@ -70,7 +70,7 @@ async function main() {
   // encrypted backups, the backup key and the settings stay.
   const eraseMark = path.join(home, 'erase-pending.json');
   if (fs.existsSync(eraseMark)) {
-    log(`Erasing this PC's records as Nuskha HQ asked (${fs.readFileSync(eraseMark, 'utf8').trim()}); backups stay in ${cfg.backups}`);
+    log(`Erasing this PC's records (${fs.readFileSync(eraseMark, 'utf8').trim()}); backups stay in ${cfg.backups}`);
     fs.rmSync(cfg.data, { recursive: true, force: true });
     // Older copies of the records kept by updates (data-<version>) go too.
     for (const d of fs.readdirSync(home)) if (/^data-/.test(d)) fs.rmSync(path.join(home, d), { recursive: true, force: true });
@@ -93,12 +93,21 @@ async function main() {
   const mirror = new Mirror(db, path.join(home, 'mirror.json'), VERSION, log);
   mirror.licenceToken = () => licence.token();
   mirror.start();
-  scheduleBackups(doBackup, cfg.backups, cfg.backupHour, log);
-  licence.onErase = async (pharmacy) => {
+  // The embedded database has no autovacuum: after the nightly backup, tidy the tables and refresh
+  // the planner's numbers, so search, billing and reports stay quick on slow PCs as the data grows.
+  const tidy = async () => {
+    const t0 = Date.now();
+    try { await db.exec('vacuum analyze'); log(`Database tidied in ${Math.round((Date.now() - t0) / 1000)} s`); }
+    catch (e) { log(`Database tidy skipped: ${(e as Error).message}`); }
+  };
+  scheduleBackups(async () => { const r = await doBackup(); await tidy(); return r; }, cfg.backups, cfg.backupHour, log);
+  // Fresh planner numbers soon after start too (quick, read-only for the shop).
+  setTimeout(() => { db.exec('analyze').catch(() => {}); }, 120_000);
+  licence.onErase = async (pharmacy, why = 'hq') => {
     try { await doBackup(); } catch (e) { log(`Last backup before erasing failed: ${(e as Error).message}`); }
     await mirror.disable().catch(() => {});
     mirror.forget();
-    fs.writeFileSync(eraseMark, JSON.stringify({ pharmacy, at: new Date().toISOString() }));
+    fs.writeFileSync(eraseMark, JSON.stringify({ pharmacy, by: why, at: new Date().toISOString() }));
     // Stop; Nuskha starts again by itself (MedFlow-Server.cmd), erases, and shows the setup screen.
     setTimeout(() => { server.close(); void db.close().catch(() => {}).finally(() => process.exit(0)); }, 500);
   };
@@ -162,6 +171,20 @@ async function main() {
     if (route === 'ai/learn') {
       await rxLearn(db, device, body.lines ?? []);
       return send(res, 200, { ok: true });
+    }
+    if (route === 'shop/erase') {
+      // The owner deletes the shop and starts Nuskha fresh: on the main PC only, owner signed in,
+      // owner PIN again and the shop's name typed. A last backup is made first and kept.
+      if (!isLocal(req)) throw new ApiError('Delete the shop on the main PC itself (where Nuskha Local is installed)', 403);
+      await ownerClaims(db, counter, sessionId);
+      const ph = await pharmacy(db);
+      if (!ph) throw new ApiError('Nuskha is not set up yet', 409);
+      if (String(body.name ?? '').trim().toLowerCase() !== ph.name.trim().toLowerCase()) throw new ApiError('Type the shop name exactly as it is');
+      await checkOwnerPin(db, clientAddress(req), String(body.pin ?? ''));
+      log(`The owner deleted "${ph.name}" to start fresh; a last backup is kept`);
+      send(res, 200, { ok: true, restarting: true });
+      void licence.onErase(ph.name, 'owner');
+      return;
     }
     if (route === 'licence/check') return send(res, 200, await licence.checkIn());
     if (route === 'update/install') {

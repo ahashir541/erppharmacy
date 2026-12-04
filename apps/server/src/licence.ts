@@ -50,7 +50,7 @@ export class Licence {
   /** Called with each verified licence (the updater reads its update offer). */
   onLicence: (c: PharmacyLicence) => void = () => {};
   /** HQ deleted this pharmacy: back up, then erase this PC's records (set by the server). */
-  onErase: (pharmacy: string | null) => Promise<void> = async () => {};
+  onErase: (pharmacy: string | null, why?: 'hq' | 'owner') => Promise<void> = async () => {};
   /** Kept by Nuskha HQ so the owner can open a backup on a new PC. */
   backupKey: string | null = null;
   get key() { return this.publicKey; }
@@ -88,7 +88,8 @@ export class Licence {
   private async stats() {
     const r = await this.db.query<Record<string, number>>(`select
       (select count(*) from products)::int products, (select count(*) from devices where kind = 'counter' and status = 'active')::int counters,
-      (select count(*) from users where status = 'active')::int staff, (select count(*) from sales where sold_at > now() - interval '30 days')::int bills_30_days`);
+      (select count(*) from users where status = 'active')::int staff, (select count(*) from sales where sold_at > now() - interval '30 days')::int bills_30_days,
+      coalesce((select value #>> '{}' from settings where key = 'shop.type' and branch_id is null limit 1), 'pharmacy') shop_type`);
     return { ...(r.rows[0] ?? {}), ...this.extraStats() };
   }
 

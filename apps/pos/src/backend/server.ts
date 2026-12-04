@@ -113,6 +113,8 @@ export class ServerBackend implements PosBackend {
 
   installUpdate() { return post<{ ok: boolean }>('update/install', {}, this.headers()); }
   checkLicence() { return post<LicenceStatus>('licence/check', {}, this.headers()); }
+  /** Delete the whole shop on this PC and start fresh (a last backup is kept). */
+  eraseShop(pin: string, name: string) { return post<{ ok: boolean }>('shop/erase', { pin, name }, this.headers()); }
   setLicenceKey(key: string) { return post<LicenceStatus>('licence/key', { key }, this.headers()); }
   payInvoice(invoice: string, method: string, amount: number, reference: string) {
     return post<LicenceStatus>('licence/payment', { invoice, method, amount, reference }, this.headers());

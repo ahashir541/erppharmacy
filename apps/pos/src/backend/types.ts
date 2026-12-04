@@ -22,7 +22,7 @@ export interface PosContext {
   next_invoice_seq: number;
   next_return_seq: number;
   staff: Staff[];
-  settings: { rounding_step: number; receipt_width: 58 | 80; receipt_footer: string | null };
+  settings: { rounding_step: number; receipt_width: 58 | 80; receipt_footer: string | null; shop_type?: 'pharmacy' | 'store'; writable?: boolean };
   today: string;
 }
 

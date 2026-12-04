@@ -31,7 +31,7 @@ export interface ImportRow {
   is_controlled?: boolean;
   rx_required?: boolean;
   /** Stock already on the shelf (optional): becomes opening stock after the import. */
-  stock?: { qty: number; unit: string; batch_number: string; expiry_date: string; total_cost?: number };
+  stock?: { qty: number; unit: string; batch_number: string; expiry_date: string | null; total_cost?: number };
 }
 
 export interface RowProblem {
@@ -236,11 +236,14 @@ export function buildImportRows(
       if (rx !== undefined) row.rx_required = rx;
       const qty = parseWhole(cell(r, 'stock_qty'), 'quantity');
       if (qty !== null && qty > 0) {
-        const expiry = parseExpiry(cell(r, 'expiry_date'));
-        if (!expiry) throw new RangeError('quantity given but no expiry date');
+        // Expiry is optional (baby milk, nappies and many shop items have none on the list): no date, or a
+        // date Nuskha cannot read, simply means stock without an expiry. It never stops the row.
+        let expiry: string | null = null;
+        try { expiry = parseExpiry(cell(r, 'expiry_date')); } catch { expiry = null; }
         const unitText = (cell(r, 'stock_unit') || base).toLowerCase();
-        const unit = ['tablet', 'tab', 'tabs', 'capsule', 'cap', 'piece', 'pcs', 'unit', 'single'].includes(unitText) ? base : unitText;
-        if (unit !== base && !units.some((u) => u.unit === unit)) throw new RangeError(`quantity unit "${unitText}" is not a pack of this medicine`);
+        const named = ['tablet', 'tab', 'tabs', 'capsule', 'cap', 'piece', 'pcs', 'pc', 'unit', 'units', 'single', 'nos', 'no', 'qty'].includes(unitText) ? base : unitText;
+        // A pack name that is not one of this item's packs counts in the smallest unit instead of failing.
+        const unit = named !== base && !units.some((u) => u.unit === named) ? base : named;
         const cost = parseMoneyToMinor(cell(r, 'unit_cost'));
         row.stock = { qty, unit, batch_number: cell(r, 'batch_number') || 'OPENING', expiry_date: expiry,
           ...(cost !== null && cost >= 0 ? { total_cost: cost * qty } : {}) };

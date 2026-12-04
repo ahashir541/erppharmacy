@@ -116,7 +116,7 @@ export function AiButtons(props: { backend: PosBackend; onLines: (kind: 'voice' 
       <button type="button" className={`ai-btn${rec ? ' live' : ''}`} disabled={busy !== null} onClick={() => void toggleVoice()} title="Speak the order (Ctrl+Space)">
         {rec ? '■ Stop' : busy === 'voice' ? 'Listening…' : '🎤 Voice'}
       </button>
-      <button type="button" className="ai-btn" disabled={busy !== null || !!rec} onClick={() => fileRef.current?.click()} title="Scan a prescription (Ctrl+Shift+P, or paste a photo)">
+      <button type="button" className="ai-btn rx-only" disabled={busy !== null || !!rec} onClick={() => fileRef.current?.click()} title="Scan a prescription (Ctrl+Shift+P, or paste a photo)">
         {busy === 'rx' ? 'Reading…' : '📷 Prescription'}
       </button>
       <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void readPhoto(e.target.files?.[0]); e.target.value = ''; }} />

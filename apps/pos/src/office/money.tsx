@@ -167,10 +167,10 @@ function TrialBalance(props: PageProps) {
 }
 
 // ---- Reports ---------------------------------------------------------------------------------
-type ReportKey = 'sales_day' | 'sales_product' | 'sales_staff' | 'sales_hour' | 'payments' | 'profit_product' | 'stock_value' | 'dead_stock' | 'purchases_supplier' | 'collections' | 'staff';
+type ReportKey = 'sales_day' | 'sales_product' | 'sales_staff' | 'staff_products' | 'sales_hour' | 'payments' | 'profit_product' | 'stock_value' | 'dead_stock' | 'purchases_supplier' | 'collections' | 'staff';
 const REPORTS: Array<{ key: ReportKey; group: string; label: string }> = [
   { key: 'sales_day', group: 'Sale', label: 'Sales by day' }, { key: 'sales_product', group: 'Sale', label: 'Sales by medicine' },
-  { key: 'sales_staff', group: 'Sale', label: 'Sales by staff' }, { key: 'sales_hour', group: 'Sale', label: 'Sales by hour' },
+  { key: 'sales_staff', group: 'Sale', label: 'Sales by staff' }, { key: 'staff_products', group: 'Sale', label: 'What each salesman sold' }, { key: 'sales_hour', group: 'Sale', label: 'Sales by hour' },
   { key: 'payments', group: 'Sale', label: 'Sales by payment method' }, { key: 'profit_product', group: 'Profit', label: 'Profit by medicine' },
   { key: 'stock_value', group: 'Stock', label: 'Stock value' }, { key: 'dead_stock', group: 'Stock', label: 'Dead stock (90 days)' },
   { key: 'purchases_supplier', group: 'Purchase', label: 'Purchases by supplier' }, { key: 'collections', group: 'Ledger', label: 'Udhaar collections' },
@@ -191,6 +191,7 @@ export function Reports(props: PageProps) {
       case 'sales_day': return t('report_sales', from, to, 'day', null);
       case 'sales_product': return t('report_sales', from, to, 'product', null);
       case 'sales_staff': return t('report_sales', from, to, 'staff', null);
+      case 'staff_products': return t('report_staff_products', from, to, null, null);
       case 'sales_hour': return t('report_sales', from, to, 'hour', null);
       case 'payments': return t('report_payments', from, to, null);
       case 'profit_product': return t('report_profit', from, to, 'product', null);

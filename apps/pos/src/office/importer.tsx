@@ -6,6 +6,12 @@ import { useState } from 'react';
 import { errorText } from '../util.ts';
 import { readSpreadsheet } from './sheet.ts';
 import { Modal, type PageProps } from './ui.tsx';
+import { isStore, W } from '../shop.ts';
+
+// The columns most lists have, shown first; everything else is under "More columns".
+const MAIN: ImportField[] = ['brand_name', 'retail_price', 'stock_qty', 'manufacturer', 'barcode', 'category'];
+// Medicine-only columns, hidden for a general store.
+const PHARMACY_ONLY: ImportField[] = ['generic', 'strength', 'dosage_form', 'units_per_strip', 'strips_per_box', 'is_controlled', 'rx_required'];
 
 const LABEL: Record<ImportField, string> = {
   brand_name: 'Medicine name *', brand_name_ur: 'Name in Urdu', generic: 'Generic / formula', strength: 'Strength', dosage_form: 'Form',
@@ -23,7 +29,11 @@ export function ImportProducts(props: PageProps & { onClose: () => void; onDone:
   const [data, setData] = useState<string[][] | null>(null);
   const [fileName, setFileName] = useState('');
   const [mapping, setMapping] = useState<ColumnMapping>({});
-  const [priceIsPer, setPriceIsPer] = useState<'base' | 'strip' | 'box'>('box');
+  const [priceIsPer, setPriceIsPer] = useState<'base' | 'strip' | 'box'>(isStore() ? 'base' : 'box');
+  const label = (f: ImportField) => (f === 'brand_name' ? W('Medicine name *', 'Product name *') : f === 'stock_unit' ? W('Quantity is in (box / strip / tablet)', 'Quantity is in (piece / box)') : LABEL[f]);
+  const fields = IMPORT_FIELDS.filter((f) => !(isStore() && PHARMACY_ONLY.includes(f)));
+  const mainFields = fields.filter((f) => MAIN.includes(f));
+  const moreFields = fields.filter((f) => !MAIN.includes(f));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
@@ -31,7 +41,7 @@ export function ImportProducts(props: PageProps & { onClose: () => void; onDone:
 
   const headers = data?.[0] ?? [];
   const body = data?.slice(1) ?? [];
-  const built = data ? buildImportRows(body, mapping, { priceIsPer }) : null;
+  const built = data ? buildImportRows(body, mapping, { priceIsPer, ...(isStore() ? { defaultBaseUnit: 'piece' } : {}) }) : null;
 
   const pick = async (f: File | undefined) => {
     if (!f) return;
@@ -90,8 +100,18 @@ export function ImportProducts(props: PageProps & { onClose: () => void; onDone:
     URL.revokeObjectURL(url);
   };
 
+  const mapField = (f: ImportField) => (
+    <label key={f} className="field">
+      <span>{label(f)}</span>
+      <select value={mapping[f] ?? ''} onChange={(e) => setMapping((m) => { const n = { ...m }; if (e.target.value === '') delete n[f]; else n[f] = Number(e.target.value); return n; })}>
+        <option value="">— not in file —</option>
+        {headers.map((h, i) => <option key={i} value={i}>{h || `Column ${i + 1}`}</option>)}
+      </select>
+    </label>
+  );
+
   return (
-    <Modal title="Import medicines from Excel" onClose={props.onClose} wide>
+    <Modal title={W('Import medicines from Excel', 'Import products from Excel')} onClose={props.onClose} wide>
       {!data && (
         <div className="stack">
           <p className="muted">Choose your medicine list as an Excel (.xlsx) or CSV file. The first row must be the column names. Up to tens of thousands of medicines.</p>
@@ -108,42 +128,40 @@ export function ImportProducts(props: PageProps & { onClose: () => void; onDone:
         <div className="stack">
           <div className="muted">{fileName} · {body.length} rows</div>
           <div className="panel-title">Which column is which?</div>
+          <p className="muted small">Only the name is needed. Price, stock, expiry and the rest are optional and can be added later.</p>
           <div className="mapping">
-            {IMPORT_FIELDS.map((f) => (
-              <label key={f} className="field">
-                <span>{LABEL[f]}</span>
-                <select value={mapping[f] ?? ''} onChange={(e) => setMapping((m) => { const n = { ...m }; if (e.target.value === '') delete n[f]; else n[f] = Number(e.target.value); return n; })}>
-                  <option value="">— not in file —</option>
-                  {headers.map((h, i) => <option key={i} value={i}>{h || `Column ${i + 1}`}</option>)}
-                </select>
-              </label>
-            ))}
+            {mainFields.map((f) => mapField(f))}
             <label className="field"><span>The price is for one…</span>
               <select value={priceIsPer} onChange={(e) => setPriceIsPer(e.target.value as 'base' | 'strip' | 'box')}>
-                <option value="box">box</option><option value="strip">strip</option><option value="base">tablet / bottle (smallest unit)</option>
+                {isStore() ? <><option value="base">piece (one item)</option><option value="box">box / carton</option></>
+                  : <><option value="box">box</option><option value="strip">strip</option><option value="base">tablet / bottle (smallest unit)</option></>}
               </select>
             </label>
           </div>
+          <details className="more-cols" open={moreFields.some((f) => mapping[f] !== undefined)}>
+            <summary>More columns ({moreFields.filter((f) => mapping[f] !== undefined).length} found in your file)</summary>
+            <div className="mapping">{moreFields.map((f) => mapField(f))}</div>
+          </details>
           <div className="panel-title">First rows</div>
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Medicine</th><th>Generic</th><th>Packs</th><th className="num">Price</th><th className="num">Stock</th></tr></thead>
+              <thead><tr><th>{W('Medicine', 'Product')}</th><th>{W('Generic', 'Company')}</th><th>Packs</th><th className="num">Price</th><th className="num">Stock</th></tr></thead>
               <tbody>{built.rows.slice(0, 5).map((r, i) => (
-                <tr key={i}><td>{r.brand_name}</td><td>{r.generic ?? ''}</td><td>{r.base_unit}{r.units.map((u) => ` · ${u.unit} ${u.factor}`).join('')}</td>
+                <tr key={i}><td>{r.brand_name}</td><td>{isStore() ? (r.manufacturer ?? '') : (r.generic ?? '')}</td><td>{r.base_unit}{r.units.map((u) => ` · ${u.unit} ${u.factor}`).join('')}</td>
                   <td className="num">{r.retail_price !== undefined ? `Rs ${(r.retail_price / 100).toFixed(2)} / ${r.retail_unit}` : ''}</td>
-                  <td className="num">{r.stock ? `${r.stock.qty} ${r.stock.unit} · exp ${r.stock.expiry_date}` : ''}</td></tr>
+                  <td className="num">{r.stock ? `${r.stock.qty} ${r.stock.unit}${r.stock.expiry_date ? ` · exp ${r.stock.expiry_date}` : ''}` : ''}</td></tr>
               ))}</tbody>
             </table>
           </div>
           <div className={built.problems.length ? 'message error' : 'message info'}>
-            {built.rows.length} medicines ready{built.problems.length ? ` · ${built.problems.length} rows have problems (they will be skipped): ` + built.problems.slice(0, 3).map((p) => `row ${p.row + 1}: ${p.error}`).join('; ') : ''}
+            {built.rows.length} {W('medicines', 'products')} ready{built.problems.length ? ` · ${built.problems.length} rows have problems (they will be skipped): ` + built.problems.slice(0, 3).map((p) => `row ${p.row + 1}: ${p.error}`).join('; ') : ''}
           </div>
-          {mapping.brand_name === undefined && <div className="form-error">Choose which column has the medicine name.</div>}
+          {mapping.brand_name === undefined && <div className="form-error">Choose which column has the {W('medicine', 'product')} name.</div>}
           {error && <div className="form-error">{error}</div>}
           <div className="row-actions">
             <button type="button" className="btn ghost" onClick={() => setData(null)}>Choose another file</button>
             <button type="button" className="btn primary" disabled={busy || !built.rows.length || mapping.brand_name === undefined} onClick={() => void run()}>
-              {busy ? progress || 'Importing…' : `Import ${built.rows.length} medicines`}
+              {busy ? progress || 'Importing…' : `Import ${built.rows.length} ${W('medicines', 'products')}`}
             </button>
           </div>
         </div>

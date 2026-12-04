@@ -82,6 +82,18 @@ describe('building import rows', () => {
     expect(strips.rows[0]?.retail_unit).toBe('strip');
   });
 
+  it('a general store list: quantity with no expiry and a shop unit imports cleanly (Pampers, Lactogen)', () => {
+    const h = ['Item', 'Price', 'Qty', 'Unit'];
+    const { rows, problems } = buildImportRows(
+      [['Pampers Size 4', '3200', '12', 'pcs'], ['Lactogen 1 400g', '2150', '30', 'tin']],
+      suggestMapping(h),
+      { priceIsPer: 'base', defaultBaseUnit: 'piece' },
+    );
+    expect(problems).toEqual([]);
+    expect(rows.map((r) => r.brand_name)).toEqual(['Pampers Size 4', 'Lactogen 1 400g']);
+    expect(rows.every((r) => r.stock && r.stock.expiry_date === null && r.stock.qty > 0)).toBe(true);
+  });
+
   it('splits big files into 10,000-row calls', () => {
     expect(chunk(Array.from({ length: 25_001 }, (_, i) => i)).map((c) => c.length)).toEqual([10_000, 10_000, 5_001]);
   });

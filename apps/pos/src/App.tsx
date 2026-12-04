@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { cloudEnabled, CloudBackend, openCloudCounter, ownerContext, ownerReady } from './backend/cloud.ts';
 import type { PosBackend, PosContext, Staff } from './backend/types.ts';
 import { tr } from './i18n.ts';
-import { Office } from './office/Office.tsx';
+import { Office } from './office/lazy.tsx';
 import { Pos } from './screens/Pos.tsx';
 import { OpenShift } from './screens/Shift.tsx';
 import { SignIn } from './screens/SignIn.tsx';
@@ -14,6 +14,7 @@ import { LicenceBar } from './screens/LicenceBar.tsx';
 import { savedToken, ServerBackend, serverMode, serverStatus, type ServerStatus } from './backend/server.ts';
 import { errorText } from './util.ts';
 import { OwnerView, ownerAtHome } from './screens/OwnerView.tsx';
+import { setShopType } from './shop.ts';
 
 export interface Session {
   staff: Staff;
@@ -33,6 +34,9 @@ const LANG_KEY = 'medflow.pos.lang';
 export function App() {
   const [backend, setBackend] = useState<PosBackend | null>(null);
   const [ctx, setCtx] = useState<PosContext | null>(null);
+  // Pharmacy or general store: shop words and no medicine-only screens for a store. Set during render
+  // so the first paint already uses the right words.
+  if (ctx) setShopType(ctx.settings.shop_type);
   const [progress, setProgress] = useState('');
   const [fatal, setFatal] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);

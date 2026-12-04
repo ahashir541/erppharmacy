@@ -93,16 +93,14 @@ async function main() {
   const mirror = new Mirror(db, path.join(home, 'mirror.json'), VERSION, log);
   mirror.licenceToken = () => licence.token();
   mirror.start();
-  // The embedded database has no autovacuum: after the nightly backup, tidy the tables and refresh
-  // the planner's numbers, so search, billing and reports stay quick on slow PCs as the data grows.
-  const tidy = async () => {
-    const t0 = Date.now();
-    try { await db.exec('vacuum analyze'); log(`Database tidied in ${Math.round((Date.now() - t0) / 1000)} s`); }
-    catch (e) { log(`Database tidy skipped: ${(e as Error).message}`); }
-  };
-  scheduleBackups(async () => { const r = await doBackup(); await tidy(); return r; }, cfg.backups, cfg.backupHour, log);
-  // Fresh planner numbers soon after start too (quick, read-only for the shop).
-  setTimeout(() => { db.exec('analyze').catch(() => {}); }, 120_000);
+  scheduleBackups(doBackup, cfg.backups, cfg.backupHour, log);
+  // 1.2.8 ran ANALYZE, and the planner's numbers made product search 2-3x slower on big shops.
+  // Forget them: search is quickest the way Nuskha always ran (no ANALYZE).
+  const forgetStats = () => db.query(`delete from pg_statistic where starelid in (select oid from pg_class where relnamespace = 'public'::regnamespace)`)
+    .then((r) => { if (r.affectedRows) log(`Cleared ${r.affectedRows} planner statistics left by 1.2.8`); })
+    .catch((e: Error) => log(`Planner statistics not cleared: ${e.message}`));
+  await forgetStats();
+  if (process.env.NUSKHA_TEST_ANALYZE === '1') setTimeout(() => { void db.exec('analyze').then(forgetStats); }, 60_000);
   licence.onErase = async (pharmacy, why = 'hq') => {
     try { await doBackup(); } catch (e) { log(`Last backup before erasing failed: ${(e as Error).message}`); }
     await mirror.disable().catch(() => {});

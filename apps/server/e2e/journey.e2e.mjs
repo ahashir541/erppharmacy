@@ -75,7 +75,7 @@ const shot = (n) => page.screenshot({ path: path.join(S, `${n}.png`) }).catch(()
 try {
   // ---- Setup with the licence key ----
   await page.goto(PC1);
-  await page.getByText('Set up my pharmacy').click();
+  await page.getByText('Set up my shop').click();
   await page.getByLabel('Pharmacy name *').fill('Shifa Journey Pharmacy');
   await page.getByLabel('City').fill('Karachi');
   await page.getByRole('button', { name: 'Next' }).click();

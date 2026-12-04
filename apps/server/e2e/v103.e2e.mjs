@@ -40,7 +40,7 @@ page.on('request', (r) => {
 
 try {
   await page.goto(base);
-  await page.getByText('Set up my pharmacy').click();
+  await page.getByText('Set up my shop').click();
   await page.getByLabel('Pharmacy name *').fill('Feedback Pharmacy');
   await page.getByLabel('City').fill('Lahore');
   await page.getByRole('button', { name: 'Next' }).click();
@@ -78,7 +78,7 @@ try {
   await page.getByRole('button', { name: 'Purchases' }).first().click();
   await page.getByRole('button', { name: '+ Receive delivery' }).click();
   await page.getByLabel('Supplier *').selectOption({ label: 'Adeel Distributors · 13% off' });
-  check('supplier discount fills in', (await page.getByLabel('Supplier discount %').inputValue()) === '13');
+  check('supplier discount fills in', (await page.getByLabel('Discount % on every line').inputValue()) === '13');
   const box = page.getByPlaceholder(/Search product/);
   await box.click();
   await box.fill('Panadol Tab');
@@ -94,6 +94,7 @@ try {
   check('Enter after Qty goes back to the search box', await box.evaluate((el) => el === document.activeElement));
   const cost = page.locator('.grn-table tbody tr').first().locator('input').nth(2);
   await cost.fill('100');
+  check('the line takes the supplier discount (Disc %)', (await page.locator('.grn-table tbody tr').first().locator('input').nth(3).inputValue()) === '13');
   if (shots) await page.screenshot({ path: path.join(shots, '103-receive-delivery.png') });
   const totalText = await page.locator('.grand-mini strong').innerText();
   check('13% off: 20 × Rs 100 = Rs 1,740', /1,740/.test(totalText), totalText);

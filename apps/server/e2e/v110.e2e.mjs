@@ -67,7 +67,7 @@ try {
   // ---- 1. No internet at the shop ----
   await startServer(true);
   await page.goto(base);
-  await page.getByText('Set up my pharmacy').click();
+  await page.getByText('Set up my shop').click();
   await page.getByLabel('Pharmacy name *').fill(`Live View Test ${Date.now() % 100000}`);
   await page.getByLabel('City').fill('Multan');
   await page.getByRole('button', { name: 'Next' }).click();

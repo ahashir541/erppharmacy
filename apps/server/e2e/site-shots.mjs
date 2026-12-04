@@ -158,7 +158,7 @@ async function ai() {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ result, used: 12, limit: 2000 }) });
   });
   await page.goto(base);
-  await page.getByText('Set up my pharmacy').click();
+  await page.getByText('Set up my shop').click();
   await page.getByLabel('Pharmacy name *').fill('Al-Shifa Pharmacy');
   await page.getByLabel('City').fill('Lahore');
   await page.getByRole('button', { name: 'Next' }).click();

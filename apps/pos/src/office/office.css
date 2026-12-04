@@ -561,3 +561,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
   .office-top .new-sale { white-space: nowrap; }
   .office-top .new-sale kbd { display: none; }
 }
+
+/* Distributor bill: short number boxes for Disc % and Scheme */
+.grn-table input.narrow { width: 64px; }
+
+/* Incentive progress */
+.progress { height: 6px; border-radius: 3px; background: var(--color-border); overflow: hidden; margin-top: 4px; max-width: 220px; }
+.progress span { display: block; height: 100%; background: var(--color-brand); }

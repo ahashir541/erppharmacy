@@ -4,9 +4,11 @@ import { useMoneyAccounts } from './parties.tsx';
 import { dateOf, Modal, money, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type PageProps, Skel } from './ui.tsx';
 
 interface ProductPick { id: string; brand_name: string; units: Array<{ id: string; name: string; factor: number }> }
+// One line of a distributor's bill: TP (trade price) per pack, its own discount %, bonus packs
+// (free) and a scheme discount in rupees. cost holds the TP.
 interface Line { key: string; product: ProductPick | null; unitId: string; batch: string; expiry: string; qty: string; bonus: string; cost: string; retail: string;
-                 poLineId?: string; ordered?: number }
-const emptyLine = (): Line => ({ key: crypto.randomUUID(), product: null, unitId: '', batch: '', expiry: '', qty: '', bonus: '', cost: '', retail: '' });
+                 disc: string; scheme: string; poLineId?: string; ordered?: number }
+const emptyLine = (): Line => ({ key: crypto.randomUUID(), product: null, unitId: '', batch: '', expiry: '', qty: '', bonus: '', cost: '', retail: '', disc: '', scheme: '' });
 
 /** Find a medicine and its pack sizes (owner side). */
 function useProductSearch(props: PageProps, q: string) {
@@ -34,7 +36,7 @@ interface Supplier { id: string; name: string; payment_terms_days: number | null
 const useSuppliers = (props: PageProps) => useLoad(() => props.db.office<Supplier[]>('suppliers'), []);
 
 export function Purchases(props: PageProps) {
-  const [tab, setTab] = useState<'deliveries' | 'orders' | 'returns'>('deliveries');
+  const [tab, setTab] = useState<'deliveries' | 'orders' | 'returns' | 'incentives'>('deliveries');
   const [form, setForm] = useState<null | { kind: 'delivery'; order?: OrderRow; edit?: DeliveryRow } | { kind: 'order' } | { kind: 'return' }>(null);
   const [n, setN] = useState(0);
   const done = () => { setForm(null); setN((x) => x + 1); };
@@ -46,13 +48,14 @@ export function Purchases(props: PageProps) {
         <button type="button" className="btn primary" onClick={() => setForm({ kind: 'delivery' })}>+ Receive delivery</button>
       </PageHead>
       <div className="tabs">
-        {(['deliveries', 'orders', 'returns'] as const).map((t) => (
+        {(['deliveries', 'orders', 'returns', 'incentives'] as const).map((t) => (
           <button key={t} type="button" className={`tab${tab === t ? ' on' : ''}`} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}</button>
         ))}
       </div>
       {tab === 'deliveries' && <Deliveries {...props} key={n} onEdit={(d) => setForm({ kind: 'delivery', edit: d })} onChanged={done} />}
       {tab === 'orders' && <Orders {...props} key={n} onReceive={(o) => setForm({ kind: 'delivery', order: o })} />}
       {tab === 'returns' && <Returns {...props} key={n} />}
+      {tab === 'incentives' && <Incentives {...props} key={n} />}
       {form?.kind === 'delivery' && <ReceiveDelivery {...props} order={form.order ?? null} edit={form.edit ?? null} onClose={() => setForm(null)} onSaved={done} />}
       {form?.kind === 'order' && <NewOrder {...props} onClose={() => setForm(null)} onSaved={done} />}
       {form?.kind === 'return' && <NewReturn {...props} onClose={() => setForm(null)} onSaved={done} />}
@@ -100,7 +103,7 @@ function Deliveries(props: PageProps & { onEdit: (d: DeliveryRow) => void; onCha
   );
 }
 
-interface Hit extends ProductPick { last_unit_id: string | null; last_cost: number | null; last_batch: string | null; last_expiry: string | null; last_retail: number | null }
+interface Hit extends ProductPick { last_unit_id: string | null; last_cost: number | null; last_batch: string | null; last_expiry: string | null; last_retail: number | null; last_disc_bp?: number | null }
 
 /** Search-first product box for deliveries: type, arrow keys, Enter adds the product. */
 function ProductSearchBox(props: PageProps & { onPick: (p: Hit) => void; inputRef: React.MutableRefObject<HTMLInputElement | null> }) {
@@ -135,7 +138,7 @@ function ProductSearchBox(props: PageProps & { onPick: (p: Hit) => void; inputRe
 
 interface GrnDetail { id: string; grn_number: string; supplier_id: string; invoice_no: string | null; invoice_date: string | null;
   lines: Array<{ product_id: string; brand_name: string; unit_id: string; qty: number; bonus: number; batch: string | null; expiry: string | null;
-                 cost: number | null; discount: number | null; retail: number | null; units: ProductPick['units'] }> }
+                 cost: number | null; discount: number | null; scheme?: number | null; retail: number | null; units: ProductPick['units'] }> }
 
 function ReceiveDelivery(props: PageProps & { order: OrderRow | null; edit?: DeliveryRow | null; onClose: () => void; onSaved: () => void }) {
   const editing = useLoad(() => (props.edit ? props.db.office<GrnDetail>('grn_detail', props.edit.id) : Promise.resolve(null)), []);
@@ -163,11 +166,11 @@ function ReceiveDelivery(props: PageProps & { order: OrderRow | null; edit?: Del
     setSupplier(d.supplier_id);
     setInvoiceNo(d.invoice_no ?? '');
     if (d.invoice_date) setInvoiceDate(d.invoice_date);
-    const first = d.lines.find((l) => l.cost && l.qty);
-    if (first?.discount) setDiscPct(String(Math.round((first.discount / (first.qty * first.cost!)) * 10000) / 100));
+    const pctOf = (l: GrnDetail['lines'][number]) => (l.discount && l.cost && l.qty ? String(Math.round((l.discount / (l.qty * l.cost)) * 10000) / 100) : '');
     setLines(d.lines.map((l) => ({ ...emptyLine(), product: { id: l.product_id, brand_name: l.brand_name, units: l.units ?? [] }, unitId: l.unit_id,
       qty: String(l.qty), bonus: l.bonus ? String(l.bonus) : '', batch: l.batch ?? '', expiry: l.expiry ? String(l.expiry).slice(0, 10) : '',
-      cost: l.cost != null ? String(l.cost / 100) : '', retail: l.retail != null ? String(l.retail / 100) : '' })));
+      cost: l.cost != null ? String(l.cost / 100) : '', retail: l.retail != null ? String(l.retail / 100) : '',
+      disc: pctOf(l), scheme: l.scheme ? String(l.scheme / 100) : '' })));
   }
   if (props.order && orderLines.data && !loadedOrder) {
     setLoadedOrder(true);
@@ -177,8 +180,13 @@ function ReceiveDelivery(props: PageProps & { order: OrderRow | null; edit?: Del
   const chooseSupplier = (id: string) => {
     setSupplier(id);
     const s = (suppliers.data ?? []).find((x) => x.id === id);
-    setDiscPct(s && Number(s.discount_pct) > 0 ? String(Number(s.discount_pct)) : '');
+    const d = s && Number(s.discount_pct) > 0 ? String(Number(s.discount_pct)) : '';
+    setDiscPct(d);
+    // Lines without their own discount take the supplier's.
+    setLines((ls) => ls.map((l) => (l.disc === '' ? { ...l, disc: d } : l)));
   };
+  /** The same discount % on every line (the distributor's flat discount). */
+  const allDisc = (v: string) => { setDiscPct(v); setLines((ls) => ls.map((l) => ({ ...l, disc: v }))); };
   const upd = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const add = (h: Hit) => {
     const same = lines.find((l) => l.product?.id === h.id && !l.poLineId);
@@ -187,16 +195,21 @@ function ReceiveDelivery(props: PageProps & { order: OrderRow | null; edit?: Del
     const line: Line = { ...emptyLine(), product: { id: h.id, brand_name: h.brand_name, units },
       unitId: (h.last_unit_id && units.some((u) => u.id === h.last_unit_id) ? h.last_unit_id : units[0]?.id) ?? '',
       batch: h.last_batch && h.last_batch !== '-' ? h.last_batch : '',
-      cost: h.last_cost != null ? String(h.last_cost / 100) : '', retail: h.last_retail != null ? String(h.last_retail / 100) : '' };
+      cost: h.last_cost != null ? String(h.last_cost / 100) : '', retail: h.last_retail != null ? String(h.last_retail / 100) : '',
+      // This product's own discount last time, else the supplier's.
+      disc: h.last_disc_bp ? String(h.last_disc_bp / 100) : discPct };
     setLines((ls) => [...ls, line]);
     setFocusKey(line.key);
   };
-  const pct = Math.min(Math.max(Number(discPct) || 0, 0), 100);
+  const pctOf = (l: Line) => Math.min(Math.max(Number(l.disc) || 0, 0), 100);
   const gross = (l: Line) => (Number(l.qty) || 0) * (toPaisa(l.cost) ?? 0);
-  const discOf = (l: Line) => Math.round((gross(l) * pct) / 100);
-  const lineTotal = (l: Line) => gross(l) - discOf(l);
+  const discOf = (l: Line) => Math.round((gross(l) * pctOf(l)) / 100);
+  const schemeOf = (l: Line) => Math.min(Math.max(toPaisa(l.scheme || '0') ?? 0, 0), gross(l) - discOf(l));
+  const lineTotal = (l: Line) => gross(l) - discOf(l) - schemeOf(l);
+  /** What one pack really costs: net of discount and scheme, spread over paid + bonus packs. */
+  const netPerPack = (l: Line) => { const n = (Number(l.qty) || 0) + (Number(l.bonus) || 0); return n > 0 ? Math.round(lineTotal(l) / n) : 0; };
   const total = lines.reduce((s, l) => s + lineTotal(l), 0);
-  const saved = lines.reduce((s, l) => s + discOf(l), 0);
+  const saved = lines.reduce((s, l) => s + discOf(l) + schemeOf(l), 0);
   const mismatches = lines.filter((l) => l.ordered !== undefined && Number(l.qty) !== l.ordered);
   const chosen = (accounts.data ?? []).find((a) => a.id === acc) ?? accounts.data?.[0];
   const { busy, error, submit } = useSubmit(async () => {
@@ -211,7 +224,8 @@ function ReceiveDelivery(props: PageProps & { order: OrderRow | null; edit?: Del
       supplier_invoice_number: invoiceNo || null,
       lines: ready.map((l) => ({ id: crypto.randomUUID(), po_line_id: l.poLineId ?? null, product_unit_id: l.unitId || l.product!.units[0]!.id,
         batch_number: l.batch || null, expiry_date: l.expiry || null, qty: Number(l.qty) || 0, bonus_qty: Number(l.bonus) || 0,
-        ...(l.cost ? { unit_cost: toPaisa(l.cost) ?? 0, discount_amount: discOf(l) } : {}), retail_price: l.retail ? toPaisa(l.retail) : null })),
+        ...(l.cost ? { unit_cost: toPaisa(l.cost) ?? 0, trade_price: toPaisa(l.cost) ?? 0, discount_amount: discOf(l), scheme_discount: schemeOf(l) } : {}),
+        retail_price: l.retail ? toPaisa(l.retail) : null })),
       ...(invoiceNo ? { invoice: { supplier_invoice_number: invoiceNo, invoice_date: invoiceDate, expected_grand_total: total, paid_at_receipt: paidNow,
         payment: chosen ? { method: chosen.kind === 'drawer' ? 'cash' : 'bank_transfer', ...(chosen.kind === 'drawer' ? { drawer_session_id: chosen.id } : { bank_account_id: chosen.id }) } : {} } } : {}),
     };
@@ -234,7 +248,7 @@ function ReceiveDelivery(props: PageProps & { order: OrderRow | null; edit?: Del
               <option value="">Choose…</option>{(suppliers.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}{Number(s.discount_pct) > 0 ? ` · ${Number(s.discount_pct)}% off` : ''}</option>)}
             </select>
           </label>
-          <label className="field"><span>Supplier discount %</span><input inputMode="decimal" value={discPct} onChange={(e) => setDiscPct(e.target.value)} placeholder="0" /></label>
+          <label className="field"><span>Discount % on every line</span><input inputMode="decimal" value={discPct} onChange={(e) => allDisc(e.target.value)} placeholder="0" /></label>
           <label className="field"><span>Supplier's invoice no.</span><input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} placeholder="Optional" /></label>
           <label className="field"><span>Invoice date</span><input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} /></label>
         </div>
@@ -242,7 +256,7 @@ function ReceiveDelivery(props: PageProps & { order: OrderRow | null; edit?: Del
         {lines.length > 0 ? (
           <div className="table-wrap">
             <table className="table grn-table">
-              <thead><tr><th>Product</th><th className="num">Qty</th><th>Unit</th><th className="num">Bonus</th><th className="num">Cost / unit</th><th className="num">Sell / unit</th><th>Batch</th><th>Expiry</th><th className="num">Total</th><th /></tr></thead>
+              <thead><tr><th>Product</th><th className="num">Qty</th><th>Unit</th><th className="num">Bonus</th><th className="num" title="Trade price of one pack, as on the distributor's bill">TP</th><th className="num">Disc %</th><th className="num" title="Scheme discount on this line, in rupees">Scheme Rs</th><th className="num">MRP</th><th>Batch</th><th>Expiry</th><th className="num">Net</th><th /></tr></thead>
               <tbody>
                 {lines.map((l, i) => (
                   <tr key={l.key} className={l.ordered !== undefined && Number(l.qty) !== l.ordered ? 'mismatch' : ''}>
@@ -254,11 +268,13 @@ function ReceiveDelivery(props: PageProps & { order: OrderRow | null; edit?: Del
                         : <option value="">No pack size</option>}
                     </select></td>
                     <td><input className="num" inputMode="numeric" value={l.bonus} onChange={(e) => upd(i, { bonus: e.target.value })} onKeyDown={backToSearch} placeholder="0" /></td>
-                    <td><input className="num" inputMode="decimal" value={l.cost} onChange={(e) => upd(i, { cost: e.target.value })} onKeyDown={backToSearch} /></td>
+                    <td><input className="num" inputMode="decimal" value={l.cost} onChange={(e) => upd(i, { cost: e.target.value })} onKeyDown={backToSearch} placeholder="TP" /></td>
+                    <td><input className="num narrow" inputMode="decimal" value={l.disc} onChange={(e) => upd(i, { disc: e.target.value })} onKeyDown={backToSearch} placeholder="0" /></td>
+                    <td><input className="num narrow" inputMode="decimal" value={l.scheme} onChange={(e) => upd(i, { scheme: e.target.value })} onKeyDown={backToSearch} placeholder="0" /></td>
                     <td><input className="num" inputMode="decimal" value={l.retail} onChange={(e) => upd(i, { retail: e.target.value })} onKeyDown={backToSearch} placeholder="MRP" /></td>
                     <td><input value={l.batch} onChange={(e) => upd(i, { batch: e.target.value })} onKeyDown={backToSearch} placeholder="Optional" /></td>
                     <td><input type="date" value={l.expiry} onChange={(e) => upd(i, { expiry: e.target.value })} onKeyDown={backToSearch} /></td>
-                    <td className="num">{money(lineTotal(l))}</td>
+                    <td className="num">{money(lineTotal(l))}{(Number(l.bonus) > 0 || pctOf(l) > 0 || schemeOf(l) > 0) && Number(l.qty) > 0 && <div className="muted small">{money(netPerPack(l))} / pack</div>}</td>
                     <td><button type="button" className="icon-btn" tabIndex={-1} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} aria-label="Remove">×</button></td>
                   </tr>
                 ))}
@@ -267,7 +283,7 @@ function ReceiveDelivery(props: PageProps & { order: OrderRow | null; edit?: Del
           </div>
         ) : <div className="empty-hint muted">Search a product above. Its pack size, last cost, price and batch fill in; you only type the quantity.</div>}
         <div className="row-between">
-          <span className="muted small">{lines.length} item(s){saved > 0 ? ` · supplier discount saves ${money(saved)}` : ''}</span>
+          <span className="muted small">{lines.length} item(s){saved > 0 ? ` · discount and scheme save ${money(saved)}` : ''}</span>
           <div className="grand-mini">Invoice total <strong>{money(total)}</strong></div>
         </div>
         {mismatches.length > 0 && <div className="message info">⚠ {mismatches.length} line(s) differ from the order: {mismatches.map((l) => `${l.product?.brand_name} ${l.qty} of ${l.ordered}`).join(', ')}. The order stays open for the rest.</div>}
@@ -277,7 +293,7 @@ function ReceiveDelivery(props: PageProps & { order: OrderRow | null; edit?: Del
             <label className="field"><span>Paid from</span><select value={chosen?.id ?? ''} onChange={(e) => setAcc(e.target.value)}>{(accounts.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
           </div>
         )}
-        <p className="muted small">Enter after a quantity goes back to the search box. Batch and expiry are optional. Bonus units cost nothing, so they lower the average cost. Ctrl+S saves.</p>
+        <p className="muted small">Enter after a quantity goes back to the search box. Batch and expiry are optional. TP, Disc % and Scheme are as on the distributor's bill; bonus packs are free, so they lower the cost per pack. Ctrl+S saves.</p>
         {error && <div className="form-error">{error}</div>}
         <div className="row-actions"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button><button className="btn primary" disabled={busy}>Save delivery (Ctrl+S)</button></div>
       </form>
@@ -414,6 +430,77 @@ function NewReturn(props: PageProps & { onClose: () => void; onSaved: () => void
         <p className="muted small span-2">Stock leaves now. What you owe the supplier goes down when their credit note arrives.</p>
         {error && <div className="form-error span-2">{error}</div>}
         <div className="row-actions span-2"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button><button className="btn primary" disabled={busy}>Send back</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+
+// ---- Incentives: a company's target for a period ("buy Rs 5 lakh of our range by March, get 2% back").
+interface Incentive { id: string; supplier_id: string; supplier: string; title: string; target: number; reward: string | null;
+  starts_on: string; ends_on: string; received_at: string | null; notes: string | null; bought: number }
+
+function Incentives(props: PageProps) {
+  const { data, error, reload } = useLoad(() => props.db.office<Incentive[]>('incentives'), []);
+  const [form, setForm] = useState<Incentive | 'new' | null>(null);
+  const today = props.today;
+  const state = (i: Incentive) => (i.received_at ? 'Received' : i.bought >= i.target ? 'Target reached' : i.ends_on < today ? 'Missed' : 'Running');
+  const running = (data ?? []).filter((i) => !i.received_at && i.ends_on >= today);
+  return (
+    <>
+      <div className="stats">
+        <Stat label="Running targets" value={data ? running.length : <Skel />} />
+        <Stat label="Reached, reward to collect" value={(data ?? []).filter((i) => !i.received_at && i.bought >= i.target).length} tone="good" />
+      </div>
+      <div className="row-actions"><button type="button" className="btn primary" onClick={() => setForm('new')}>+ Add incentive</button></div>
+      <Table rows={data} error={error} onRow={(r) => setForm(r)} empty="No incentives yet. When a company gives a target (buy this much, get a reward), add it here and Nuskha shows how close you are."
+        cols={[
+          { label: 'Incentive', value: (r) => <><strong>{r.title}</strong><div className="muted small">{r.supplier}{r.reward ? ` · reward: ${r.reward}` : ''}</div></> },
+          { label: 'Period', value: (r) => `${dateOf(r.starts_on)} – ${dateOf(r.ends_on)}` },
+          { label: 'Bought / target', value: (r) => {
+              const p = Math.min(100, Math.round((Number(r.bought) / Number(r.target)) * 100));
+              return <><div>{money(r.bought)} of {money(r.target)}</div><div className="progress"><span style={{ width: `${p}%` }} /></div>
+                {r.bought < r.target && r.ends_on >= today && <div className="muted small">{money(Number(r.target) - Number(r.bought))} more to go</div>}</>;
+            } },
+          { label: 'Status', value: (r) => { const s = state(r); return <span className={`pill ${s === 'Missed' ? 'bad' : s === 'Running' ? 'warn' : 'good'}`}>{s}</span>; } },
+        ]} />
+      {form && <IncentiveForm {...props} item={form === 'new' ? null : form} onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />}
+    </>
+  );
+}
+
+function IncentiveForm(props: PageProps & { item: Incentive | null; onClose: () => void; onSaved: () => void }) {
+  const suppliers = useSuppliers(props);
+  const i = props.item;
+  const [f, setF] = useState({
+    supplier_id: i?.supplier_id ?? '', title: i?.title ?? '', target: i ? String(Number(i.target) / 100) : '', reward: i?.reward ?? '',
+    starts_on: i?.starts_on?.slice(0, 10) ?? props.today, ends_on: i?.ends_on?.slice(0, 10) ?? '', notes: i?.notes ?? '', received: !!i?.received_at,
+  });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const save = useSubmit(() => props.db.ownerCall('save_incentive', { id: i?.id ?? null, ...f, target: toPaisa(f.target) }), props.onSaved);
+  const del = useSubmit(() => props.db.ownerCall('delete_incentive', i!.id), props.onSaved);
+  return (
+    <Modal title={i ? 'Incentive' : 'Add incentive'} onClose={props.onClose}>
+      <form className="stack" onSubmit={save.submit}>
+        <label className="field"><span>Supplier / company *</span>
+          <select required value={f.supplier_id} onChange={set('supplier_id')}><option value="">Choose…</option>
+            {(suppliers.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label className="field"><span>Name *</span><input required value={f.title} onChange={set('title')} placeholder="e.g. GSK range target, Q1" /></label>
+        <div className="form-grid">
+          <label className="field"><span>Target: buy for (Rs) *</span><input required inputMode="decimal" value={f.target} onChange={set('target')} placeholder="500000" /></label>
+          <label className="field"><span>Reward</span><input value={f.reward} onChange={set('reward')} placeholder="2% back, Rs 5,000, 1 carton free" /></label>
+          <label className="field"><span>From *</span><input required type="date" value={f.starts_on} onChange={set('starts_on')} /></label>
+          <label className="field"><span>To *</span><input required type="date" value={f.ends_on} onChange={set('ends_on')} /></label>
+        </div>
+        <label className="field"><span>Notes</span><input value={f.notes} onChange={set('notes')} /></label>
+        {i && <label className="check"><input type="checkbox" checked={f.received} onChange={(e) => setF((x) => ({ ...x, received: e.target.checked }))} /> Reward received</label>}
+        <p className="muted small">Bought counts every delivery from this supplier in the period, after discount and scheme.</p>
+        {(save.error || del.error) && <div className="form-error">{save.error ?? del.error}</div>}
+        <div className="row-actions">
+          {i && <button type="button" className="btn ghost " disabled={del.busy} onClick={() => { if (window.confirm('Delete this incentive?')) void del.submit(); }}>Delete</button>}
+          <button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button>
+          <button className="btn primary" disabled={save.busy}>Save</button>
+        </div>
       </form>
     </Modal>
   );

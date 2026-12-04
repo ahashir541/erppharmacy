@@ -900,5 +900,12 @@ export const SIGNATURES: Record<string, string[]> = {
     "p_to",
     "p_staff",
     "p_branch"
+  ],
+  "office_incentives": [],
+  "save_incentive": [
+    "p"
+  ],
+  "delete_incentive": [
+    "p_id"
   ]
 };

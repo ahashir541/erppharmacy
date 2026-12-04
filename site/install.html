@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Oswald:wght@700&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/styles.css?v=e3ca7a07ef">
+<link rel="stylesheet" href="/styles.css?v=93796a361c">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://nuskhapk.vercel.app/#org","name":"Nuskha","url":"https://nuskhapk.vercel.app/","logo":"https://nuskhapk.vercel.app/img/icon-512.png","description":"Pharmacy management software made in Pakistan.","founder":{"@id":"https://nuskhapk.vercel.app/about.html#hashir"},"contactPoint":{"@type":"ContactPoint","telephone":"+92-331-6368566","contactType":"sales","areaServed":"PK","availableLanguage":["English","Urdu"]}},{"@type":"SoftwareApplication","@id":"https://nuskhapk.vercel.app/#app","name":"Nuskha","applicationCategory":"BusinessApplication","applicationSubCategory":"Pharmacy management software","operatingSystem":"Windows 10, Windows 11, macOS 11 or newer, Web browser","description":"Pharmacy management software for Pakistan: billing, stock with batches and expiry, udhaar with WhatsApp reminders, purchases and reports. Works without internet.","url":"https://nuskhapk.vercel.app/","downloadUrl":"https://nuskhapk.vercel.app/download/NuskhaSetup.exe","softwareVersion":"1 (beta)","image":"https://nuskhapk.vercel.app/img/dashboard.webp","screenshot":["https://nuskhapk.vercel.app/img/dashboard.webp","https://nuskhapk.vercel.app/img/pos.webp","https://nuskhapk.vercel.app/img/products.webp","https://nuskhapk.vercel.app/img/whatsapp.webp","https://nuskhapk.vercel.app/img/reports.webp"],"featureList":["Billing by strip, box or tablet","Batch and expiry tracking","Udhaar ledger with WhatsApp reminders","Purchases and suppliers","Sales and profit reports","Staff roles and PINs","Works without internet","Encrypted nightly backups","English and Urdu"],"offers":{"@type":"Offer","price":"0","priceCurrency":"PKR","description":"Free 14-day trial"},"publisher":{"@id":"https://nuskhapk.vercel.app/#org"},"author":{"@id":"https://nuskhapk.vercel.app/about.html#hashir"},"inLanguage":"en"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://nuskhapk.vercel.app/"},{"@type":"ListItem","position":2,"name":"Download","item":"https://nuskhapk.vercel.app/download.html"}]}]}</script>
 </head>
 <body>
@@ -61,9 +61,18 @@
   <div class="g-card" id="mac">
     <h2>Mac</h2>
     <p class="g-small"><b>Which file?</b> Apple menu  → About This Mac. "Chip: Apple M…" = Apple chip. "Processor: Intel" = Intel.</p>
+    <h3 style="margin-top:14px">Easiest: one line in Terminal (no Apple warning, works on every Mac)</h3>
+    <ol>
+      <li>Open <b>Terminal</b>: Launchpad → type "Terminal" → open it.</li>
+      <li>Paste this line and press <b>Return</b>:<br><code class="mac-line" id="mac-cmd2">curl -fsSL https://nuskhapk.vercel.app/mac/install.sh | bash</code>
+        <button class="btn btn-amber" type="button" data-copy="#mac-cmd2" style="margin-top:8px">Copy</button></li>
+      <li>Wait for <b>"Nuskha is installed"</b> (about a minute). Nuskha opens by itself.</li>
+    </ol>
+    <p class="g-small">It picks Apple chip or Intel by itself. Files downloaded by Terminal are not blocked by macOS, so "Apple could not verify" never appears. Free: no Apple fee, no App Store.</p>
+    <h3 style="margin-top:14px">Or: the downloaded file</h3>
     <ol>
       <li>Open the zip, then double-click <b>Install Nuskha</b>.</li>
-      <li>First time only: <b>right-click → Open → Open</b>. On macOS 15+: <b>System Settings → Privacy &amp; Security → Open Anyway</b>.</li>
+      <li>If the Mac says <b>"Apple could not verify…"</b>, press <b>Done</b> (not Move to Bin). Open <b>System Settings → Privacy &amp; Security</b>, scroll down, press <b>Open Anyway</b> next to "Install Nuskha", then <b>Open</b>. Only the first time.</li>
       <li>Wait for <b>"Nuskha is installed"</b>. The Nuskha icon is now on your Desktop.</li>
       <li><b>Set up my pharmacy</b>, then enter your licence key: Settings → Nuskha licence.</li>
     </ol>
@@ -132,6 +141,6 @@
     </div>
   </div>
 <!--/nuskha:footer-->
-<script defer src="/script.js?v=95d0b39ac6"></script>
+<script defer src="/script.js?v=638c5b9abf"></script>
 </body>
 </html>

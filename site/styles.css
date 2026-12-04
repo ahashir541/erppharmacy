@@ -800,3 +800,11 @@ main > section.compliance { min-height: 0; }
 @media (prefers-reduced-motion: reduce) { .n-hero .n-copy > *, .n-art { animation: none; } .n-card { transition: none; } }
 main > section.n-short { min-height: 0; }
 .n-short:not(.n-cta-band) { padding-block: 56px; }
+
+/* Mac: one-line Terminal install */
+.mac-how { max-width: 420px; font-size: 14px; color: rgba(255,255,255,.8); }
+.mac-how a { color: #f5a623; }
+.mac-how.small { font-size: 13px; }
+.mac-cmd { display: grid; gap: 8px; width: 100%; max-width: 440px; }
+.mac-cmd code { display: block; padding: 12px 14px; border-radius: 12px; background: rgba(0,0,0,.35); color: #fff; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; text-align: left; word-break: break-all; user-select: all; }
+.mac-line { display: block; margin-top: 6px; padding: 10px 12px; border-radius: 10px; background: #13202e; color: #fff; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; user-select: all; }

@@ -307,3 +307,12 @@ if (headerSlot) headerSlot.outerHTML = header();
 const footerSlot = document.getElementById('footer-slot');
 if (footerSlot) footerSlot.outerHTML = footer();
 hideEmpty(); menus(); whatsapp(); demoForm(); shots(); blogCards(); founderCard(); featureTour(); motion();
+
+// Copy buttons (the Mac install line).
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-copy]');
+  if (!b) return;
+  const el = document.querySelector(b.getAttribute('data-copy'));
+  if (!el) return;
+  navigator.clipboard.writeText(el.textContent.trim()).then(() => { const t = b.textContent; b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = t; }, 1800); });
+});

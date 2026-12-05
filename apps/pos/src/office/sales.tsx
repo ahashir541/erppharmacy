@@ -47,51 +47,81 @@ function Kpi(props: { label: string; value: string; sub: string; icon: string; b
 
 const bills = (n: number) => `${n} bill${n === 1 ? '' : 's'}`;
 
-// No. 1 in Nuskha gold, then navy from strong to light: one clear order.
-const RING = ['#f5a623', 'var(--mark-1, #1a1446)', 'var(--mark-2, #3d3590)', 'var(--mark-3, #6b63c4)', 'var(--mark-4, #a7a2e3)'];
+// Nuskha colours, alternating so neighbours never look alike: gold, navy, violet, light gold, lavender.
+const RING = ['#f5a623', 'var(--mark-1, #1a1446)', 'var(--mark-3, #6b63c4)', '#f8c35c', 'var(--mark-4, #b7b2ec)'];
 
-/** Best sellers this month: only the rings (each ring = a product against the No. 1 seller, in Nuskha's
- *  navy and gold). Pointing at a ring shows its name and amount; clicking opens Reports → sales by product. */
+/** A donut slice with rounded corners: outer radius R, inner radius r, from angle a0 to a1 (radians, 0 = top). */
+function slice(a0: number, a1: number, R: number, r: number, k: number) {
+  const pt = (rad: number, a: number) => [100 + rad * Math.sin(a), 100 - rad * Math.cos(a)];
+  // Corners are cut by k (pixels) along each edge and rounded with a quadratic curve.
+  const kO = k / R, kI = k / r;
+  const large = (x0: number, x1: number) => (x1 - x0 > Math.PI ? 1 : 0);
+  const [o0x, o0y] = pt(R, a0 + kO), [o1x, o1y] = pt(R, a1 - kO);
+  const [i1x, i1y] = pt(r, a1 - kI), [i0x, i0y] = pt(r, a0 + kI);
+  const [c0x, c0y] = pt(R, a0), [c1x, c1y] = pt(R, a1), [c2x, c2y] = pt(r, a1), [c3x, c3y] = pt(r, a0);
+  const [e0x, e0y] = pt(R - k, a0), [e1x, e1y] = pt(R - k, a1), [e2x, e2y] = pt(r + k, a1), [e3x, e3y] = pt(r + k, a0);
+  return [
+    `M ${e0x} ${e0y}`, `Q ${c0x} ${c0y} ${o0x} ${o0y}`,
+    `A ${R} ${R} 0 ${large(a0 + kO, a1 - kO)} 1 ${o1x} ${o1y}`,
+    `Q ${c1x} ${c1y} ${e1x} ${e1y}`, `L ${e2x} ${e2y}`, `Q ${c2x} ${c2y} ${i1x} ${i1y}`,
+    `A ${r} ${r} 0 ${large(a0 + kI, a1 - kI)} 0 ${i0x} ${i0y}`,
+    `Q ${c3x} ${c3y} ${e3x} ${e3y}`, 'Z',
+  ].join(' ');
+}
+
+/** The amount in the donut's centre: smaller type for long amounts, so it always fits. */
+const fit = (text: string) => {
+  const n = text.replace(/\.00$/, '').length;
+  return { fontSize: n > 13 ? 14 : n > 11 ? 16 : 19 };
+};
+
+/** Best sellers this month: a full donut of the top 5 (each slice its share), the total in a soft centre,
+ *  and the list beside it. Pointing at a slice or a name shows that product; clicking opens Reports. */
 function TopRings(props: { items: Dash['top_products']; monthSales: number; bills: number; go: (k: string) => void }) {
   const top = props.items.slice(0, 5);
-  const best = Math.max(1, ...top.map((t) => Number(t.sales)));
-  const share = Math.round((top.reduce((s, t) => s + Number(t.sales), 0) / Math.max(1, props.monthSales)) * 100);
+  const total = top.reduce((s, t) => s + Number(t.sales), 0);
+  const share = Math.round((total / Math.max(1, props.monthSales)) * 100);
   const [hover, setHover] = useState<number | null>(null);
   const open = () => { try { sessionStorage.setItem(REPORT_OPEN_KEY, 'sales_product'); } catch { /* ignore */ } props.go('reports'); };
   const h = hover !== null ? top[hover] : undefined;
+  // Slices: each at least a sliver, a small gap between them.
+  const GAP = top.length > 1 ? 0.06 : 0;
+  const fr = top.map((t) => Math.max(Number(t.sales) / Math.max(1, total), 0.04));
+  const sum = fr.reduce((a, b) => a + b, 0);
+  let at = 0;
+  const arcs = fr.map((f) => {
+    const span = (f / sum) * (2 * Math.PI - GAP * top.length);
+    const a0 = at + GAP / 2; at += span + GAP;
+    return [a0, a0 + span] as const;
+  });
   return (
     <section className="panel dash-card rings-card" aria-label="Best sellers this month">
       <div className="dash-head"><div><div className="dash-title">Best sellers</div><div className="muted small">This month · top {top.length}</div></div>
         <button type="button" className="link-btn small" onClick={open}>Details →</button></div>
       {top.length === 0 ? <div className="empty">No sales this month yet. Make a sale on the POS.</div> : (
         <div className="best">
-        <button type="button" className="rings rings-only" onClick={open} onMouseLeave={() => setHover(null)}
-                aria-label={`Best sellers: ${top.map((t, i) => `${i + 1}. ${t.name} ${money(t.sales)}`).join(', ')}. Open the details.`}>
-          <svg viewBox="0 0 200 200" aria-hidden>
-            {top.map((t, i) => {
-              const r = 92 - i * 12;   // thin rings with a clear centre for the figure
-              const c = 2 * Math.PI * r;
-              const part = Math.min(1, Number(t.sales) / best) * 0.92;   // No. 1 is almost a full circle
-              return (
-                <g key={t.name} transform="rotate(-90 100 100)" onMouseEnter={() => setHover(i)} className={hover !== null && hover !== i ? 'dim' : ''}>
-                  <circle cx="100" cy="100" r={r} fill="none" stroke="var(--ring-track, #eef0f6)" strokeWidth="8" />
-                  <circle className="ring-arc" cx="100" cy="100" r={r} fill="none" stroke={RING[i]} strokeWidth="8" strokeLinecap="round"
-                          strokeDasharray={`${Math.max(part * c, 3)} ${c}`} style={{ ['--c' as string]: `${c}`, animationDelay: `${i * 110}ms` }} />
-                </g>
-              );
-            })}
-          </svg>
-          <span className="rings-center">
-            {h ? <><strong className="raw">{money(h.sales).replace(/\.00$/, '')}</strong><span className="raw">{h.name}</span></>
-               : <><strong>{share}%</strong><span>of sales</span></>}
-          </span>
-        </button>
-        <ol className="ring-legend">
-          {top.map((t, i) => (
-            <li key={t.name} className={hover !== null && hover !== i ? 'dim' : ''} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
-              <i style={{ background: RING[i] }} /><span className="name" title={t.name}>{t.name}</span><span className="amt">{money(t.sales).replace(/\.00$/, '')}</span>
-            </li>))}
-        </ol>
+          <button type="button" className="donut" onClick={open} onMouseLeave={() => setHover(null)}
+                  aria-label={`Best sellers: ${top.map((t, i) => `${i + 1}. ${t.name} ${money(t.sales)}`).join(', ')}. Open the details.`}>
+            <svg viewBox="0 0 200 200" aria-hidden>
+              {top.length === 1
+                ? <circle cx="100" cy="100" r="80" fill="none" stroke={RING[0]} strokeWidth="32" />
+                : arcs.map(([a0, a1], i) => (
+                  <path key={top[i]!.name} d={slice(a0, a1, 96, 64, 6)} fill={RING[i]} className={`donut-slice${hover !== null && hover !== i ? ' dim' : ''}${hover === i ? ' on' : ''}`}
+                        style={{ animationDelay: `${i * 90}ms` }} onMouseEnter={() => setHover(i)} />
+                ))}
+              <circle cx="100" cy="100" r="58" className="donut-hole" />
+            </svg>
+            <span className="donut-center">
+              {h ? <><span className="raw">{h.name}</span><strong className="raw" style={fit(money(h.sales))}>{money(h.sales).replace(/\.00$/, '')}</strong><em>{Math.round((Number(h.sales) / Math.max(1, total)) * 100)}% of top 5</em></>
+                 : <><span>Top 5 sales</span><strong style={fit(money(total))}>{money(total).replace(/\.00$/, '')}</strong><em>{share}% of the month</em></>}
+            </span>
+          </button>
+          <ol className="ring-legend">
+            {top.map((t, i) => (
+              <li key={t.name} className={hover !== null && hover !== i ? 'dim' : ''} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+                <i style={{ background: RING[i] }} /><span className="name" title={t.name}>{t.name}</span><span className="amt">{money(t.sales).replace(/\.00$/, '')}</span>
+              </li>))}
+          </ol>
         </div>
       )}
     </section>
@@ -158,6 +188,148 @@ function MoneyWatch(props: { data: Dash; go: (k: string) => void }) {
   );
 }
 
+// ---- Dashboard 1.2.13: total sales with three tiles, a bills line, striped weekly bars, top products ----
+const short = (paisa: number | string | null | undefined) => money(paisa).replace(/\.00$/, '');
+const PERIOD_LABEL = { today: ['Today', 'yesterday'], week: ['This week', 'last week'], month: ['This month', 'last month'] } as const;
+
+/** Total sales for the chosen period, how it compares, and three tinted tiles: profit, bills, average bill. */
+function SalesCard(props: { data: Dash; go: (k: string) => void }) {
+  const [per, setPer] = useState<'today' | 'week' | 'month'>('today');
+  const x = props.data.periods[per];
+  const [label, before] = PERIOD_LABEL[per];
+  const bp = x.change_bp;
+  const line = !x.bills ? `No sales yet ${label.toLowerCase()}.`
+    : bp === null || bp === undefined ? `${x.bills} bill${x.bills === 1 ? '' : 's'} so far. Nothing earlier to compare with.`
+    : `${bp >= 0 ? 'Up' : 'Down'} ${Math.abs(bp / 100).toFixed(1)}% from the same time ${before} (${short(x.previous_sales)}).`;
+  const avg = x.bills ? Math.round(Number(x.sales) / x.bills) : 0;
+  const margin = x.margin_bp !== null && x.margin_bp !== undefined ? `${(x.margin_bp / 100).toFixed(1)}% margin` : '';
+  return (
+    <section className="panel dash-card d2-sales" aria-label="Total sales">
+      <div className="dash-head">
+        <div className="dash-title">Total sales</div>
+        <div className="seg" role="tablist" aria-label="Period">
+          {(['today', 'week', 'month'] as const).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={per === k} className={per === k ? 'on' : ''} onClick={() => setPer(k)}>{PERIOD_LABEL[k][0]}</button>
+          ))}
+        </div>
+      </div>
+      <button type="button" className="d2-big" onClick={() => props.go('invoices')}>
+        <strong>{short(x.sales)}</strong>
+        {bp !== null && bp !== undefined && x.bills > 0 && <ChangePill bp={bp} />}
+      </button>
+      <p className="muted small d2-line">{line}</p>
+      <div className="d2-tiles">
+        <button type="button" className="d2-tile gold" onClick={() => props.go('reports')}><span>Profit</span><strong>{short(x.gross_profit)}</strong>{margin && <em>{margin}</em>}</button>
+        <button type="button" className="d2-tile violet" onClick={() => props.go('invoices')}><span>Bills</span><strong>{x.bills.toLocaleString('en-PK')}</strong><em>{label}</em></button>
+        <button type="button" className="d2-tile navy" onClick={() => props.go('invoices')}><span>Average bill</span><strong>{short(avg)}</strong><em>per customer</em></button>
+      </div>
+    </section>
+  );
+}
+
+/** A smooth line through the points (Catmull-Rom as cubic Béziers). */
+function smooth(pts: Array<[number, number]>) {
+  if (pts.length < 2) return '';
+  let d = `M ${pts[0]![0]} ${pts[0]![1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i]!, p1 = pts[i]!, p2 = pts[i + 1]!, p3 = pts[i + 2] ?? p2;
+    d += ` C ${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]} ${p2[1]}`;
+  }
+  return d;
+}
+
+/** Bills in the last 7 days: the number, and a soft line with today marked. */
+function BillsLine(props: { data: Dash; trend: Trend | null; today: string; go: (k: string) => void }) {
+  const t = props.trend ?? [];
+  const max = Math.max(1, ...t.map((d) => Number(d.bills)));
+  const pts = t.map((d, i) => [10 + (i * 280) / Math.max(1, t.length - 1), 92 - (Number(d.bills) / max) * 72] as [number, number]);
+  const ti = t.findIndex((d) => d.day.slice(0, 10) === props.today);
+  const week = props.data.periods.week;
+  const path = smooth(pts);
+  return (
+    <section className="panel dash-card d2-bills" aria-label="Bills this week">
+      <div className="dash-head"><div className="dash-title">Bills this week</div>
+        <button type="button" className="d2-icon" onClick={() => props.go('invoices')} aria-label="Open sales and invoices"><NavIcon name="invoices" /></button></div>
+      <div className="d2-bills-num"><strong>{week.bills.toLocaleString('en-PK')}</strong>{week.change_bp !== null && week.change_bp !== undefined && <ChangePill bp={week.change_bp} />}</div>
+      <p className="muted small">{props.data.periods.today.bills} today · {short(week.sales)} in sales</p>
+      <div className="d2-line-wrap">
+      <svg className="d2-line-chart" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden>
+        <defs><linearGradient id="d2fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--d2-line, #6b63c4)" stopOpacity=".28" /><stop offset="1" stopColor="var(--d2-line, #6b63c4)" stopOpacity="0" /></linearGradient></defs>
+        {path && <path d={`${path} L 290 100 L 10 100 Z`} fill="url(#d2fill)" />}
+        {path && <path d={path} fill="none" stroke="var(--d2-line, #6b63c4)" strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
+        {ti >= 0 && pts[ti] && <line x1={pts[ti]![0]} x2={pts[ti]![0]} y1={pts[ti]![1]} y2="100" stroke="var(--d2-line, #6b63c4)" strokeOpacity=".35" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
+      </svg>
+      {ti >= 0 && pts[ti] && <span className="d2-dot" style={{ left: `${(pts[ti]![0] / 300) * 100}%`, top: `${pts[ti]![1]}%` }} aria-hidden />}
+      </div>
+    </section>
+  );
+}
+
+// Each day its own colour from Nuskha's palette, striped like the sample.
+const DAY_TONE = ['gold', 'violet', 'lav', 'navy', 'gold2', 'violet', 'lav'];
+
+/** Sales in the last 7 days: tall rounded striped bars with a dot on top, dashed guide lines. */
+function WeekPills(props: { data: Trend | null; today: string }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const data = props.data;
+  if (!data) return <section className="panel dash-card"><div className="skeleton" style={{ height: 260 }} /></section>;
+  const max = Math.max(1, ...data.map((d) => Number(d.sales)));
+  const top = Math.ceil(max / 100 / 1000) * 1000 || 1000;       // a round top in rupees
+  const ticks = [1, 0.75, 0.5, 0.25, 0].map((f) => Math.round(top * f));
+  const total = data.reduce((s, d) => s + Number(d.sales), 0);
+  return (
+    <section className="panel dash-card d2-week" aria-label="Sales in the last 7 days">
+      <div className="dash-head"><div><div className="dash-title">Weekly sales</div><div className="muted small">{short(total)} · {bills(data.reduce((s, d) => s + Number(d.bills), 0))} in 7 days</div></div></div>
+      <div className="d2-chart">
+        <div className="d2-grid" aria-hidden>{ticks.map((t) => <div key={t}><span>{t >= 1000 ? `${Math.round(t / 1000)}k` : t}</span></div>)}</div>
+        <div className="d2-bars">
+          {data.map((d, i) => {
+            const h = (Number(d.sales) / 100 / top) * 100;
+            const today = d.day.slice(0, 10) === props.today;
+            return (
+              <div key={d.day} className={`d2-col tone-${DAY_TONE[i % DAY_TONE.length]}${today ? ' today' : ''}`} tabIndex={0}
+                   onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}
+                   aria-label={`${dateOf(d.day)}: ${money(d.sales)}, ${d.bills} bills`}>
+                <div className="d2-slot">
+                  {hover === i && <div className="wb-tip"><span>{short(d.sales)}</span><span>{d.bills} bills</span></div>}
+                  {Number(d.sales) > 0 && <div className="d2-pill" style={{ height: `${Math.max(h, 10)}%`, animationDelay: `${i * 60}ms` }}><i /></div>}
+                </div>
+                <span className="d2-day">{today ? 'Today' : new Date(d.day).toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Top selling products this month: rank, name, quantity, sales and a share bar. */
+function TopTable(props: { items: Dash['top_products']; go: (k: string) => void }) {
+  const rows = props.items.slice(0, 6);
+  const max = Math.max(1, ...rows.map((r) => Number(r.sales)));
+  const open = () => { try { sessionStorage.setItem(REPORT_OPEN_KEY, 'sales_product'); } catch { /* ignore */ } props.go('reports'); };
+  return (
+    <section className="panel dash-card d2-top" aria-label="Top selling products this month">
+      <div className="dash-head"><div><div className="dash-title">Top selling products</div><div className="muted small">This month</div></div>
+        <button type="button" className="link-btn small" onClick={open}>All products →</button></div>
+      {rows.length === 0 ? <div className="empty">No sales this month yet.</div> : (
+        <table className="d2-table">
+          <thead><tr><th>#</th><th>Product</th><th className="num">Quantity</th><th className="num">Sales</th><th aria-label="Share" /></tr></thead>
+          <tbody>{rows.map((r, i) => (
+            <tr key={r.name} onClick={open}>
+              <td><span className={`d2-rank r${i}`}>{i + 1}</span></td>
+              <td className="name">{r.name}</td>
+              <td className="num">{Number(r.qty).toLocaleString('en-PK')}</td>
+              <td className="num strong">{short(r.sales)}</td>
+              <td className="d2-share"><span><i style={{ width: `${(Number(r.sales) / max) * 100}%` }} /></span></td>
+            </tr>))}</tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
 export function Dashboard(props: PageProps) {
   const { data, error } = useLoad(() => props.db.ownerCall<Dash>('owner_dashboard'), []);
   // The week's bars load at the same time as the rest, not after it.
@@ -169,15 +341,12 @@ export function Dashboard(props: PageProps) {
   return (
     <>
       <PageHead title="Dashboard" showSub sub={`${new Date(data.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`} />
-      <div className="dash-grid">
-        <div className="kpi-grid">
-          <Kpi hero label="Sales today" value={money(p.today.sales).replace(/\.00$/, '')} sub={`${bills(p.today.bills)} · vs yesterday`} icon="pos" bp={p.today.change_bp} onClick={() => props.go('invoices')} />
-          <Kpi label="Profit today" value={money(p.today.gross_profit).replace(/\.00$/, '')} sub={margin} icon="reports" onClick={() => props.go('reports')} />
-          <Kpi label="This week" value={money(p.week.sales).replace(/\.00$/, '')} sub={`${bills(p.week.bills)} · vs last week`} icon="invoices" bp={p.week.change_bp} onClick={() => props.go('invoices')} />
-          <Kpi label="This month" value={money(p.month.sales).replace(/\.00$/, '')} sub={`Profit ${money(p.month.gross_profit).replace(/\.00$/, '')}`} icon="dashboard" bp={p.month.change_bp} onClick={() => props.go('reports')} />
-        </div>
+      <div className="dash2">
+        <SalesCard data={data} go={props.go} />
+        <BillsLine data={data} trend={trend.data ?? null} today={props.today} go={props.go} />
         <TopRings items={data.top_products} monthSales={Number(p.month.sales)} bills={p.month.bills} go={props.go} />
-        <WeekBars {...props} data={trend.data ?? null} />
+        <WeekPills data={trend.data ?? null} today={props.today} />
+        <TopTable items={data.top_products} go={props.go} />
         <MoneyWatch data={data} go={props.go} />
       </div>
       <WhatsAppToday {...props} />

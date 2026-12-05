@@ -733,3 +733,150 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 /* 1.2.12: the chat fits the window and scrolls inside; the question box always stays in view. */
 .munshi-a .munshi-chat { height: calc(100vh - 150px); min-height: 420px; }
 .munshi-a .munshi-msgs { overscroll-behavior: contain; scroll-behavior: smooth; }
+
+/* 1.2.13 Best sellers: a full donut of rounded slices with gaps, a soft centre with the total (brand colours). */
+.rings-card .best { grid-template-columns: 200px minmax(0, 1fr); gap: 26px; }
+.donut { all: unset; box-sizing: border-box; position: relative; display: block; width: 200px; aspect-ratio: 1; cursor: pointer; border-radius: 50%; }
+.donut:focus-visible { outline: 3px solid rgba(26, 20, 70, 0.25); outline-offset: 4px; }
+.donut svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.donut-slice { transform-origin: 100px 100px; transition: opacity .15s, transform .15s; animation: donut-in .6s cubic-bezier(.2, .8, .3, 1.1) both; }
+.donut-slice.dim { opacity: .35; }
+.donut-slice.on { transform: scale(1.035); }
+.donut-hole { fill: #f4f3fb; stroke: #ffffff; stroke-width: 4; }
+@keyframes donut-in { from { opacity: 0; transform: scale(.85) rotate(-12deg); } }
+.donut-center { position: absolute; inset: 21%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; gap: 2px; }
+.donut-center span { font-size: 12px; color: var(--color-text-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.donut-center strong { font-size: 19px; font-weight: 800; color: #1a1446; line-height: 1.15; white-space: nowrap; }
+.donut-center em { font-style: normal; font-size: 11px; color: #b7791f; font-weight: 600; white-space: nowrap; }
+@media (max-width: 1350px) { .rings-card .best { grid-template-columns: 160px minmax(0, 1fr); gap: 16px; } .donut { width: 160px; } .donut-center strong { font-size: 17px; } }
+@media (prefers-reduced-motion: reduce) { .donut-slice { animation: none; } }
+:root[data-theme='dark'] .donut-hole { fill: #1d2142; stroke: var(--color-surface); }
+:root[data-theme='dark'] .donut-center strong { color: var(--color-text); }
+:root[data-theme='dark'] .donut-center em { color: #f8c35c; }
+
+/* 1.2.13 Menu peek: with the slim menu, pointing at it opens the full menu over the page; it closes when the
+   pointer leaves. The page underneath does not move. The panel button keeps the full menu open for good. */
+.office.peek { grid-template-columns: 84px minmax(0, 1fr); }
+.office.peek > .sidebar { grid-column: 1; grid-row: 1; width: 264px; position: relative; z-index: 60;
+  box-shadow: 0 24px 60px rgba(26, 20, 70, 0.22), 0 2px 8px rgba(26, 20, 70, 0.08); animation: menu-peek .18s cubic-bezier(.2, .8, .3, 1) both; }
+.office.peek > .office-main { grid-column: 2; grid-row: 1; }
+@keyframes menu-peek { from { width: 84px; opacity: .85; } to { width: 264px; opacity: 1; } }
+.office.peek .sidebar nav { overflow-x: hidden; }
+.office.peek .nav-label, .office.peek .brand-name, .office.peek .who-block { white-space: nowrap; }
+:root[data-theme='dark'] .office.peek > .sidebar { box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px #262b4d; }
+@media (prefers-reduced-motion: reduce) { .office.peek > .sidebar { animation: none; } }
+@media (max-width: 900px) { .office.peek { grid-template-columns: 1fr; } .office.peek > .sidebar { width: auto; } }
+
+/* 1.2.13 Menu peek, smooth: the menu glides open and its words fade in just after; on leaving, the words
+   fade first and the menu glides back to the slim rail. */
+.office.peek > .sidebar { animation: menu-peek .26s cubic-bezier(.22, .9, .3, 1) both; overflow: hidden; }
+@keyframes menu-peek { from { width: 84px; box-shadow: 0 0 0 rgba(26, 20, 70, 0); } to { width: 264px; } }
+.office.peek .nav-label, .office.peek .brand-name, .office.peek .who-block, .office.peek .sidebar-foot .link-btn span {
+  animation: menu-words-in .22s ease-out .07s both; }
+@keyframes menu-words-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+.office.peek.closing > .sidebar { animation: menu-unpeek .23s cubic-bezier(.4, 0, .6, 1) both; }
+@keyframes menu-unpeek { from { width: 264px; } to { width: 84px; box-shadow: 0 0 0 rgba(26, 20, 70, 0); } }
+.office.peek.closing .nav-label, .office.peek.closing .brand-name, .office.peek.closing .who-block,
+.office.peek.closing .sidebar-foot .link-btn span { animation: menu-words-out .12s ease-in both; }
+@keyframes menu-words-out { to { opacity: 0; transform: translateX(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .office.peek > .sidebar, .office.peek.closing > .sidebar, .office.peek .nav-label, .office.peek .brand-name, .office.peek .who-block { animation: none; }
+}
+
+/* 1.2.13 Dashboard: three rows of two cards, wide and narrow in turn. */
+.dash2 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.dash2 > :nth-child(1), .dash2 > :nth-child(4), .dash2 > :nth-child(5) { grid-column: span 2; }
+.dash2 > .dash-card { min-width: 0; }
+@media (max-width: 1100px) { .dash2 { grid-template-columns: minmax(0, 1fr); } .dash2 > * { grid-column: auto !important; } }
+
+/* Total sales */
+.d2-sales .seg { display: inline-flex; gap: 0; flex-wrap: nowrap; padding: 3px; border-radius: 999px; background: #f4f3fb; border: 1px solid #eceaf8; }
+.d2-sales .seg button { padding: 5px 12px; font-size: 12px; }
+.d2-sales .seg button.on { background: #1a1446; color: #fff; box-shadow: 0 4px 10px rgba(26, 20, 70, .18); }
+.d2-big { all: unset; cursor: pointer; display: flex; align-items: center; gap: 12px; }
+.d2-big strong { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; color: #1a1446; font-variant-numeric: tabular-nums; }
+.d2-line { margin: -6px 0 0; }
+.d2-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: auto; }
+.d2-tile { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 18px; transition: transform .15s, box-shadow .15s; min-width: 0; }
+.d2-tile:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(26, 20, 70, .08); }
+.d2-tile:focus-visible, .d2-big:focus-visible { outline: 3px solid rgba(107, 99, 196, .35); outline-offset: 3px; }
+.d2-tile span { font-size: 12.5px; font-weight: 600; color: #5b6678; }
+.d2-tile strong { font-size: 22px; font-weight: 800; color: #1a1446; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d2-tile em { font-style: normal; font-size: 12px; color: #6b7487; }
+.d2-tile.gold { background: #fff4dc; } .d2-tile.gold em { color: #b7791f; font-weight: 600; }
+.d2-tile.violet { background: #efedfb; }
+.d2-tile.navy { background: #e8e7f4; }
+
+/* Bills this week */
+.d2-icon { width: 38px; height: 38px; border-radius: 12px; border: 0; background: #efedfb; color: #6b63c4; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.d2-icon svg { width: 18px; height: 18px; }
+.d2-bills-num { display: flex; align-items: center; gap: 10px; }
+.d2-bills-num strong { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; color: #1a1446; font-variant-numeric: tabular-nums; }
+.d2-bills p { margin: -6px 0 0; }
+.d2-line-wrap { position: relative; margin-top: auto; height: 110px; }
+.d2-line-chart { width: 100%; height: 100%; display: block; overflow: visible; }
+.d2-dot { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid #6b63c4; transform: translate(-50%, -50%); box-shadow: 0 0 0 5px rgba(107, 99, 196, .18); box-sizing: border-box; }
+
+/* Weekly sales: striped pills */
+.d2-week .d2-chart { position: relative; flex: 1; min-height: 210px; display: flex; padding-left: 34px; }
+.d2-grid { position: absolute; inset: 0 0 26px 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.d2-grid > div { position: relative; border-top: 1px dashed #e4e6ef; height: 0; }
+.d2-grid > div:last-child { border-top-style: solid; }
+.d2-grid span { position: absolute; left: 0; top: -8px; font-size: 11px; color: #8a93a6; font-variant-numeric: tabular-nums; }
+.d2-bars { position: relative; flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.d2-col { display: flex; flex-direction: column; align-items: center; gap: 8px; outline: none; cursor: default; }
+.d2-slot { position: relative; flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.d2-pill { position: relative; width: min(44px, 78%); border-radius: 999px; transform-origin: bottom;
+  background: repeating-linear-gradient(-45deg, var(--t) 0 6px, var(--t2) 6px 12px); opacity: .8;
+  animation: d2-grow .55s cubic-bezier(.22, .9, .3, 1) both; transition: opacity .15s, transform .15s; }
+.d2-pill i { position: absolute; top: 6px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(26, 20, 70, .25); }
+.d2-col.today .d2-pill, .d2-col:hover .d2-pill, .d2-col:focus-visible .d2-pill { opacity: 1; }
+.d2-col.today .d2-pill { box-shadow: 0 10px 22px rgba(26, 20, 70, .16); }
+.d2-col:focus-visible .d2-pill { outline: 3px solid rgba(107, 99, 196, .35); outline-offset: 3px; }
+.d2-day { font-size: 12px; color: #6b7487; font-weight: 600; height: 18px; }
+.d2-col.today .d2-day { color: #1a1446; font-weight: 800; }
+.d2-week .wb-tip { top: auto; bottom: calc(100% + 6px); white-space: nowrap; }
+.d2-slot .wb-tip { bottom: auto; top: -4px; transform: translate(-50%, -100%); }
+@keyframes d2-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.tone-gold { --t: #f5a623; --t2: #f8c35c; }
+.tone-gold2 { --t: #f8c35c; --t2: #fbd88f; }
+.tone-violet { --t: #6b63c4; --t2: #857ed2; }
+.tone-lav { --t: #b7b2ec; --t2: #cdc9f3; }
+.tone-navy { --t: var(--mark-1, #1a1446); --t2: #2f2770; }
+
+/* Top selling products */
+.d2-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.d2-table th { text-align: left; font-size: 12px; font-weight: 600; color: #8a93a6; padding: 0 10px 8px; border-bottom: 1px solid #eef0f5; }
+.d2-table td { padding: 9px 10px; border-bottom: 1px solid #f3f4f8; color: var(--color-text); }
+.d2-table tbody tr { cursor: pointer; transition: background .12s; }
+.d2-table tbody tr:hover { background: #f8f7fd; }
+.d2-table tbody tr:last-child td { border-bottom: 0; }
+.d2-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.d2-table .strong { font-weight: 700; }
+.d2-table .name { font-weight: 600; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d2-table .d2-share { width: 22%; min-width: 80px; }
+.d2-table .d2-share span { display: block; height: 8px; border-radius: 999px; background: #f0eff8; overflow: hidden; }
+.d2-table .d2-share i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #6b63c4, #b7b2ec); }
+.d2-rank { display: inline-flex; width: 26px; height: 26px; border-radius: 9px; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; background: #f4f3fb; color: #5b6678; }
+.d2-rank.r0 { background: #f5a623; color: #1a1446; }
+.d2-rank.r1 { background: #1a1446; color: #fff; }
+.d2-rank.r2 { background: #6b63c4; color: #fff; }
+
+/* Dark */
+:root[data-theme='dark'] .d2-sales .seg button.on { background: #f5a623; color: #1a1446; box-shadow: none; }
+:root[data-theme='dark'] .d2-big strong, :root[data-theme='dark'] .d2-bills-num strong, :root[data-theme='dark'] .d2-tile strong { color: var(--color-text); }
+:root[data-theme='dark'] .d2-tile em { color: var(--color-text-muted); }
+:root[data-theme='dark'] .d2-tile.gold em { color: #f8c35c; }
+:root[data-theme='dark'] .d2-icon { color: #b7b2ec; }
+:root[data-theme='dark'] .d2-dot { background: #13162c; border-color: #9d92ff; box-shadow: 0 0 0 5px rgba(157, 146, 255, .2); }
+:root[data-theme='dark'] .d2-bills { --d2-line: #9d92ff; }
+:root[data-theme='dark'] .d2-pill i { background: #13162c; box-shadow: 0 0 0 2px rgba(255, 255, 255, .6); }
+:root[data-theme='dark'] .tone-navy { --t: #4b42b0; --t2: #5c53c4; }
+:root[data-theme='dark'] .tone-lav { --t: #8f88d8; --t2: #a49ee2; }
+:root[data-theme='dark'] .d2-col.today .d2-day { color: var(--color-text); }
+:root[data-theme='dark'] .d2-table .d2-share i { background: linear-gradient(90deg, #9d92ff, #5c53c4); }
+:root[data-theme='dark'] .d2-rank.r1 { background: #3a3192; }
+/* In the dashboard's narrow column the donut sits above its list, so names have room. */
+.dash2 .rings-card .best { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 14px; }
+.dash2 .rings-card .donut { width: min(190px, 100%); }
+.dash2 .rings-card .ring-legend { width: 100%; }

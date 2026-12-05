@@ -249,3 +249,6 @@
 :root[data-theme='dark'] .d2-table .d2-share span { background: var(--color-surface-2); }
 :root[data-theme='dark'] .d2-rank { background: var(--color-surface-2); color: var(--color-text-2); }
 :root[data-theme='dark'] .d2-rank.r1 { background: #3a3192; }
+:root[data-theme='dark'] .import-way { border: 2px dashed var(--color-border); background: var(--color-surface-2); }
+:root[data-theme='dark'] .import-way:hover { background: var(--color-surface-2); }
+:root[data-theme='dark'] .import-way .iw-icon { background: rgba(100, 77, 239, 0.16); color: var(--color-text); }

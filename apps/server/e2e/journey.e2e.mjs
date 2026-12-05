@@ -99,8 +99,8 @@ try {
 
   // ---- Import and sell ----
   await page.getByRole('button', { name: 'Products & stock' }).first().click();
-  await page.getByRole('button', { name: 'Import from Excel' }).click();
-  await page.locator('input[type=file]').setInputFiles(path.join(here, 'fixtures', 'inventory-karachi.csv'));
+  await page.getByRole('button', { name: /^Import \(Excel/ }).click();
+  await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles(path.join(here, 'fixtures', 'inventory-karachi.csv'));
   await page.getByRole('button', { name: /^Import \d+ medicines$/ }).click();
   await page.getByText('Stock added').waitFor({ timeout: 180_000 });
   const stocked = Number(await page.locator('.stat', { hasText: 'Stock added' }).locator('.stat-value').textContent());

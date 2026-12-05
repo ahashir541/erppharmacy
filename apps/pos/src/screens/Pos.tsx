@@ -226,7 +226,13 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
     if (priced.problems.length) { say(priced.problems[0]!); return; }
     if (!priced.bill || !settlement) { say('Check the bill'); return; }
     if (settlement.udhaar > 0 && !cart.customer) { say(t('sale.udhaar_choose_customer')); custRef.current?.focus(); return; }
-    if (needsRx && !rx) { setDialog({ kind: 'prescription' }); return; }
+    // Prescription medicines are recorded quietly (patient = the customer, or walk-in). Only controlled
+    // medicines stop the sale, for the pharmacist's PIN; patient and doctor stay optional under "More".
+    if (needsRx && !rx) {
+      if (needsPharmacist) { setDialog({ kind: 'prescription' }); return; }
+      rx = { id: crypto.randomUUID(), patient_name: cart.customer?.name?.trim() || 'Walk-in customer', doctor_name: 'Not given', pharmacist_id: null };
+      setPrescription(rx);
+    }
     setBusy(true);
     setMessage(null);
     try {
@@ -618,7 +624,7 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
           }} />
       )}
       {dialog?.kind === 'prescription' && (
-        <PrescriptionDialog {...props} needsPharmacist={needsPharmacist} onCancel={() => { setDialog(null); focusSearch(); }}
+        <PrescriptionDialog {...props} needsPharmacist={needsPharmacist} customerName={cart.customer?.name ?? null} onCancel={() => { setDialog(null); focusSearch(); }}
           onDone={(rx) => { setPrescription(rx); setDialog(null); void complete(approvals, rx); }} />
       )}
       {dialog?.kind === 'ai' && <AiReview backend={backend} kind={dialog.ai} lines={dialog.lines} note={dialog.note}

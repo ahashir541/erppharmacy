@@ -59,8 +59,8 @@ try {
 
   await page.getByRole('button', { name: 'Products & stock' }).first().click();
   check('Products page says "Add product"', await page.getByRole('button', { name: '+ Add product' }).isVisible());
-  await page.getByRole('button', { name: 'Import from Excel' }).click();
-  await page.locator('input[type=file]').setInputFiles(fixture);
+  await page.getByRole('button', { name: /^Import \(Excel/ }).click();
+  await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles(fixture);
   await page.getByRole('button', { name: /^Import \d+ medicines$/ }).click();
   await page.getByText('Stock added').waitFor({ timeout: 180_000 });
   await page.getByRole('button', { name: 'Done' }).click();

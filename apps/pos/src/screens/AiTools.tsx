@@ -45,7 +45,7 @@ function best(line: AiLine, options: Product[]): Product[] {
 }
 
 /** Shrinks a photo to a size the reader handles well (long side 1600 px, JPEG). */
-async function photoData(file: Blob): Promise<string> {
+export async function photoData(file: Blob): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });

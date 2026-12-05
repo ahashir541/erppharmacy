@@ -765,7 +765,11 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .office.peek .nav-label, .office.peek .brand-name, .office.peek .who-block { white-space: nowrap; }
 :root[data-theme='dark'] .office.peek > .sidebar { box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px #262b4d; }
 @media (prefers-reduced-motion: reduce) { .office.peek > .sidebar { animation: none; } }
-@media (max-width: 900px) { .office.peek { grid-template-columns: 1fr; } .office.peek > .sidebar { width: auto; } }
+/* On a phone the menu is hidden, so the slim rail's column must not stay reserved (the page would be squeezed). */
+@media (max-width: 640px) {
+  .office.collapsed, .office.peek { grid-template-columns: minmax(0, 1fr); }
+  .office.peek > .office-main { grid-column: 1; }
+}
 
 /* 1.2.13 Menu peek, smooth: the menu glides open and its words fade in just after; on leaving, the words
    fade first and the menu glides back to the slim rail. */
@@ -880,3 +884,22 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .dash2 .rings-card .best { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 14px; }
 .dash2 .rings-card .donut { width: min(190px, 100%); }
 .dash2 .rings-card .ring-legend { width: 100%; }
+
+/* 1.2.14 Import: three ways in (file, paste from Excel, photos) */
+.import-ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.import-way { all: unset; box-sizing: border-box; position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px;
+  padding: 22px 16px; border-radius: 18px; border: 2px dashed #dcdff0; background: #f8f8fd; transition: border-color .15s, background .15s, transform .15s; }
+.import-way:hover { border-color: #6b63c4; background: #f3f2fb; transform: translateY(-1px); }
+.import-way:focus-visible, .import-way:focus-within { outline: 3px solid rgba(107, 99, 196, .3); outline-offset: 2px; }
+.import-way input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.import-way .iw-icon { width: 48px; height: 48px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; background: #efedfb; color: #1a1446; }
+.import-way strong { font-size: 15px; color: var(--color-text); }
+.import-way.busy { cursor: progress; opacity: .8; }
+.paste-box { font: 13px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; white-space: pre; overflow: auto; min-height: 200px; }
+@media (max-width: 720px) { .import-ways { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .d2-tiles { gap: 8px; }
+  .d2-tile { padding: 10px 10px; border-radius: 14px; }
+  .d2-tile strong { font-size: 16px; white-space: normal; overflow: visible; word-break: break-word; }
+  .d2-big strong, .d2-bills-num strong { font-size: 28px; }
+}

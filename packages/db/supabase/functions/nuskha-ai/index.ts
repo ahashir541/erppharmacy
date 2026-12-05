@@ -42,6 +42,16 @@ Numbers: ek=1, do=2, teen=3, char=4, panch=5, chay=6, saat=7, aath=8, nau=9, das
 golia/tablet, bottle/shishi, tube, sachet. Use the pharmacy's product list when it fits.
 Return JSON: {"lines":[{"name":"","strength":"","qty":number,"unit":"strip|box|tablet|bottle|tube|sachet|piece|"}],"customer":"","notes":""}.`;
 
+const STOCK_SYSTEM = `You help a Pakistani pharmacy enter its medicines into its software from a photo.
+The photo may show medicine boxes or strips, a supplier's (distributor's) bill or invoice, or a printed or handwritten stock list.
+Read every medicine you can see. For a box or strip, read the printed text: brand, strength, form, company, pack (e.g. 10x10 = 10 tablets
+per strip, 10 strips per box), MRP / retail price (Rs), batch (B.No / Lot) and expiry (Exp). For a bill or list, one line per row.
+Never invent a medicine or a number; leave a field empty when it is not visible.
+Return JSON: {"items":[{"name":"brand with form, e.g. Panadol 500mg Tablet","generic":"","strength":"","form":"tablet|capsule|syrup|injection|...",
+"company":"","per_strip":number|null,"strips_per_box":number|null,"price":number|null,"price_per":"box|strip|unit|",
+"qty":number|null,"qty_unit":"box|strip|tablet|bottle|piece|","batch":"","expiry":"YYYY-MM or as printed","cost":number|null}],"notes":""}.
+price = the retail price as printed (MRP), cost = the trade price on a bill. qty only when a quantity is written.`;
+
 serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
   let body: Record<string, any>;
@@ -51,7 +61,7 @@ serve(async (req) => {
   if (who instanceof Response) return who;
   if (task === 'ping') return json({ ok: true });
   if (!AI.key) return json({ error: 'Nuskha AI is not switched on yet' }, 503);
-  if (!['rx', 'voice', 'munshi'].includes(task)) return json({ error: 'Unknown task' }, 400);
+  if (!['rx', 'voice', 'munshi', 'stock'].includes(task)) return json({ error: 'Unknown task' }, 400);
 
   const { data: take, error: takeErr } = await adminClient().rpc('ai_take', { p_key: who.key, p_limit: who.limit, p_units: task === 'munshi' ? 3 : 1 });
   if (takeErr) return json({ error: 'Try again' }, 500);
@@ -70,6 +80,15 @@ serve(async (req) => {
         { role: 'user', content: [{ type: 'text', text: `${context}\nRead this prescription.` }, { type: 'image_url', image_url: { url: image } }] },
       ], true, 1500);
       return json({ result: parse(out) ?? { lines: [], notes: out.slice(0, 300) }, used: take.used, limit: take.limit });
+    }
+    if (task === 'stock') {
+      const image = String(body.image ?? '');
+      if (!/^data:image\/(jpeg|png|webp);base64,/.test(image) || image.length > 6_000_000) return json({ error: 'Send a JPG or PNG photo under 4 MB' }, 400);
+      const out = await chat(AI.vision, [
+        { role: 'system', content: STOCK_SYSTEM },
+        { role: 'user', content: [{ type: 'text', text: 'Read the medicines in this photo.' }, { type: 'image_url', image_url: { url: image } }] },
+      ], true, 3000);
+      return json({ result: parse(out) ?? { items: [], notes: out.slice(0, 300) }, used: take.used, limit: take.limit });
     }
     if (task === 'voice') {
       const audio = String(body.audio ?? '');

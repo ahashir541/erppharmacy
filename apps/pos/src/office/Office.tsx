@@ -59,7 +59,6 @@ export function Office(props: AppProps & { session: Session; onOpenPos: () => vo
   // Owner laptop: read-only shows a few pages; signed in with the PIN, everything but the counter.
   const NAV_HERE = props.viewOnly ? NAV.filter((n) => (props.viewOnly!.readOnly === false ? n.key !== 'pos' && n.key !== 'counts' : VIEW_PAGES.has(n.key))) : NAV;
   const [page, setPage] = useState('dashboard');
-  // The menu starts as a slim rail of icons (the owner's choice); opening it is remembered on this PC.
   // The menu is a slim rail of icons that opens while the pointer is over it (no button). Automated tests
   // can pin it open with MENU_KEY = 'open'.
   const [collapsed] = useState(() => { try { return localStorage.getItem(MENU_KEY) !== 'open'; } catch { return true; } });

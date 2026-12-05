@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { AppProps, Session } from '../App.tsx';
 import { errorText, toPaisa } from '../util.ts';
 
-export function OpenShift(props: AppProps & { session: Session; onOpened: () => Promise<unknown>; onSignOut: () => void }) {
+export function OpenShift(props: AppProps & { session: Session; onOpened: () => Promise<unknown>; onSignOut: () => void; onBack?: (() => void) | undefined }) {
   const { t, ctx, backend, session } = props;
   const [cash, setCash] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +32,9 @@ export function OpenShift(props: AppProps & { session: Session; onOpened: () => 
         </label>
         {error && <div className="form-error">{error}</div>}
         <div className="row-actions">
-          <button type="button" className="btn ghost" onClick={props.onSignOut}>{t('pos.change_user')}</button>
+          {props.onBack
+            ? <button type="button" className="btn ghost" onClick={props.onBack}>← Back to Office</button>
+            : <button type="button" className="btn ghost" onClick={props.onSignOut}>{t('pos.change_user')}</button>}
           <button type="submit" className="btn primary" disabled={busy || !ctx.drawers.length}>{t('pos.open_shift')}</button>
         </div>
         <p className="muted small">{session.staff.name} · {ctx.drawers[0]?.name}</p>

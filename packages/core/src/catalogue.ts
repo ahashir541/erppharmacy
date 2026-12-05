@@ -100,19 +100,53 @@ const SYNONYMS: Record<ImportField, string[]> = {
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-/** Best guess for the mapping screen; the owner confirms or changes it. */
+/** Best guess for the mapping screen; the owner confirms or changes it. Exact names first, then
+ *  headers that contain a known word ("Item Description", "Retail Price (Rs)", "Exp. Date"). */
 export function suggestMapping(headers: string[]): ColumnMapping {
   const mapping: ColumnMapping = {};
   const used = new Set<number>();
+  const H = headers.map((h) => norm(h ?? ''));
   for (const field of IMPORT_FIELDS) {
-    const words = SYNONYMS[field];
-    const idx = headers.findIndex((h, i) => !used.has(i) && words.includes(norm(h)));
-    if (idx >= 0) {
-      mapping[field] = idx;
-      used.add(idx);
-    }
+    const idx = H.findIndex((h, i) => !used.has(i) && SYNONYMS[field].includes(h));
+    if (idx >= 0) { mapping[field] = idx; used.add(idx); }
+  }
+  // Containing a known word: the longest word wins ("company name" is the company, not the name).
+  const hits: Array<{ field: ImportField; i: number; len: number }> = [];
+  for (const field of IMPORT_FIELDS) {
+    if (mapping[field] !== undefined) continue;
+    H.forEach((h, i) => {
+      if (used.has(i) || !h) return;
+      const len = Math.max(0, ...SYNONYMS[field].filter((w) => w.length >= 3 && ` ${h} `.includes(` ${w} `)).map((w) => w.length));
+      if (len) hits.push({ field, i, len });
+    });
+  }
+  const bestFor = new Map<number, number>();
+  for (const x of hits) bestFor.set(x.i, Math.max(bestFor.get(x.i) ?? 0, x.len));
+  for (const x of hits.sort((a, b) => b.len - a.len)) {
+    if (mapping[x.field] !== undefined || used.has(x.i) || x.len < (bestFor.get(x.i) ?? 0)) continue;
+    mapping[x.field] = x.i; used.add(x.i);
   }
   return mapping;
+}
+
+/** Supplier and old-software files often have a title, address or date above the column names.
+ *  The header is the row (among the first 25) that names the most known columns, with a name column. */
+export function findHeaderRow(rows: string[][]): number {
+  let best = 0, bestScore = 0;
+  for (let i = 0; i < Math.min(rows.length - 1, 25); i++) {
+    const m = suggestMapping(rows[i] ?? []);
+    const score = Object.keys(m).length + (m.brand_name !== undefined ? 2 : 0);
+    if (score > bestScore) { best = i; bestScore = score; }
+  }
+  return bestScore >= 3 ? best : 0;
+}
+
+/** Cells copied from Excel (or Google Sheets) and pasted as text: tab between cells, a line per row. */
+export function parsePasted(text: string): string[][] {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  const tabbed = lines.some((l) => l.includes('\t'));
+  const rows = tabbed ? lines.map((l) => l.split('\t').map((c) => c.trim())) : parseCsv(text);
+  return rows.filter((r) => r.some((c) => c.trim() !== ''));
 }
 
 /** "Rs 1,234.50" / "1234.5" / "1,234" -> minor units (paisa). null if blank. */

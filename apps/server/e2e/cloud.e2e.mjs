@@ -73,8 +73,8 @@ try {
 
   // ---- Inventory into the cloud database ----
   await page.getByRole('button', { name: 'Products & stock' }).first().click();
-  await page.getByRole('button', { name: 'Import from Excel' }).click();
-  await page.locator('input[type=file]').setInputFiles(path.join(here, 'fixtures', 'inventory-karachi.csv'));
+  await page.getByRole('button', { name: /^Import \(Excel/ }).click();
+  await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles(path.join(here, 'fixtures', 'inventory-karachi.csv'));
   await page.getByRole('button', { name: /^Import \d+ medicines$/ }).click();
   const done = await page.getByText('Stock added').waitFor({ timeout: 300_000 }).then(() => true, () => false);
   const stocked = done ? Number(await page.locator('.stat', { hasText: 'Stock added' }).locator('.stat-value').textContent()) : 0;

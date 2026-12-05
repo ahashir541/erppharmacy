@@ -181,7 +181,8 @@ export function App() {
     return <Office {...props} session={session} onOpenPos={() => setMode('pos')} onSignOut={() => void signOut()} onToggleLang={toggleLang} />;
   }
   if (!ctx.open_shift) {
-    return <OpenShift {...props} session={session} onOpened={reload} onSignOut={() => void signOut()} />;
+    return <OpenShift {...props} session={session} onOpened={reload} onSignOut={() => void signOut()}
+                      onBack={session.staff.kind === 'owner' ? () => setMode('office') : undefined} />;
   }
   return <Pos {...props} session={session} onSignOut={() => void signOut()} onToggleLang={toggleLang}
               onBackOffice={session.staff.kind === 'owner' ? () => setMode('office') : undefined} />;

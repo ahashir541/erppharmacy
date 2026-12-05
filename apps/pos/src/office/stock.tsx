@@ -34,7 +34,7 @@ export function Products(props: PageProps) {
     <>
       <PageHead title="Products & stock" sub="Medicines, pack sizes, prices and what is on the shelf at this branch">
         {csvButton('products', data, cols)}
-        <button type="button" className="btn" onClick={() => setImporting(true)}>Import from Excel</button>
+        <button type="button" className="btn" onClick={() => setImporting(true)}>Import (Excel, paste or photos)</button>
         <button type="button" className="btn primary" onClick={() => setAdding(true)}>+ Add product</button>
       </PageHead>
       <div className="stats">

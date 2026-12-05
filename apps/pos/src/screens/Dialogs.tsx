@@ -86,45 +86,40 @@ export function ApprovalDialog(props: AppProps & { session: Session; permission:
 export interface PrescriptionInfo { id: string; patient_name: string; doctor_name: string; pharmacist_id: string | null }
 
 /** Patient and doctor for Rx medicines; a controlled medicine also needs the pharmacist's PIN. */
-export function PrescriptionDialog(props: AppProps & { needsPharmacist: boolean; onDone: (rx: PrescriptionInfo) => void; onCancel: () => void }) {
+export function PrescriptionDialog(props: AppProps & { needsPharmacist: boolean; customerName?: string | null; onDone: (rx: PrescriptionInfo) => void; onCancel: () => void }) {
   const { t, ctx } = props;
   const pharmacists = ctx.staff.filter((s) => s.roles.some((r) => /pharmacist|owner/i.test(r)) || s.kind === 'owner');
   const [patient, setPatient] = useState('');
   const [doctor, setDoctor] = useState('');
   const [pharmacist, setPharmacist] = useState<Staff | null>(pharmacists[0] ?? null);
-  const [step, setStep] = useState<'form' | 'pin'>('form');
-  const done = (pid: string | null) => props.onDone({ id: crypto.randomUUID(), patient_name: patient.trim(), doctor_name: doctor.trim(), pharmacist_id: pid });
+  // Patient and doctor are optional (folded under "More"); blanks are recorded as walk-in / not given.
+  const done = (pid: string | null) => props.onDone({ id: crypto.randomUUID(), patient_name: patient.trim() || props.customerName?.trim() || 'Walk-in customer',
+    doctor_name: doctor.trim() || 'Not given', pharmacist_id: pid });
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <form className="card narrow" onSubmit={(e) => {
-        e.preventDefault();
-        if (!patient.trim() || !doctor.trim()) return;
-        if (props.needsPharmacist) setStep('pin'); else done(null);
-      }}>
-        <h2>{t('pos.prescription_title')}</h2>
-        <p className="muted">{t('pos.prescription_hint')}</p>
-        {step === 'form' ? (
+      <div className="card narrow">
+        <h2>Pharmacist check</h2>
+        <p className="muted">This bill has a controlled medicine. The pharmacist confirms it with their PIN.</p>
+        {pharmacist ? (
           <>
-            <label className="field"><span>{t('pos.patient')}</span><input autoFocus value={patient} onChange={(e) => setPatient(e.target.value)} required /></label>
-            <label className="field"><span>{t('pos.doctor')}</span><input value={doctor} onChange={(e) => setDoctor(e.target.value)} required /></label>
-            <div className="row-actions">
-              <button type="button" className="btn ghost" onClick={props.onCancel}>{t('pos.cancel')}</button>
-              <button type="submit" className="btn primary">{t('pos.continue')}</button>
-            </div>
-          </>
-        ) : pharmacist && (
-          <>
-            <label className="field"><span>{t('pos.pharmacist')}</span>
-              <select value={pharmacist.id} onChange={(e) => setPharmacist(pharmacists.find((p) => p.id === e.target.value)!)}>
-                {pharmacists.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </label>
+            {pharmacists.length > 1 && (
+              <label className="field"><span>{t('pos.pharmacist')}</span>
+                <select value={pharmacist.id} onChange={(e) => setPharmacist(pharmacists.find((p) => p.id === e.target.value)!)}>
+                  {pharmacists.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+            )}
             <PinPad staff={pharmacist} title={pharmacist.name} wrongText={t('pos.wrong_pin')} submitText="OK" onOk={() => done(pharmacist.id)} />
-            <div className="row-actions"><button type="button" className="btn ghost" onClick={() => setStep('form')}>{t('common.back')}</button></div>
           </>
-        )}
-      </form>
+        ) : <div className="form-error">No pharmacist is set up. Add one in Office → Staff.</div>}
+        <details className="rx-more">
+          <summary>More (patient, doctor)</summary>
+          <label className="field"><span>{t('pos.patient')}</span><input value={patient} onChange={(e) => setPatient(e.target.value)} placeholder={props.customerName || 'Walk-in customer'} /></label>
+          <label className="field"><span>{t('pos.doctor')}</span><input value={doctor} onChange={(e) => setDoctor(e.target.value)} placeholder="Optional" /></label>
+        </details>
+        <div className="row-actions"><button type="button" className="btn ghost" onClick={props.onCancel}>{t('pos.cancel')}</button></div>
+      </div>
     </div>
   );
 }

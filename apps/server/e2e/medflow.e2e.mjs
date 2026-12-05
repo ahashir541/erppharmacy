@@ -80,8 +80,8 @@ try {
 
   // ---- Import the inventory file with stock ----
   await page.getByRole('button', { name: 'Products & stock' }).first().click();
-  await page.getByRole('button', { name: 'Import from Excel' }).click();
-  await page.locator('input[type=file]').setInputFiles(fixture);
+  await page.getByRole('button', { name: /^Import \(Excel/ }).click();
+  await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles(fixture);
   const go = page.getByRole('button', { name: /^Import \d+ medicines$/ });
   await go.waitFor();
   const wanted = Number((await go.textContent()).match(/\d+/)[0]);

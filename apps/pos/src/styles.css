@@ -752,3 +752,7 @@ html.nk-own .posc-head :is(button, a, input, select, span, h1, p) { app-region: 
 .face-menu button.danger { color: var(--color-danger, #c0392b); }
 .team-who .face-menu { bottom: auto; top: calc(100% + 6px); }
 .posc-rail .face-menu, .sidebar-foot .face-menu { left: calc(100% + 8px); bottom: 0; }
+/* Prescription extras, folded away */
+.rx-more { margin-top: 10px; }
+.rx-more > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--color-text-2); padding: 6px 0; }
+.rx-more[open] > summary { margin-bottom: 6px; }

@@ -52,9 +52,11 @@ export async function aiCall(db: PGlite, licenceToken: string | null, owner: Cla
   if (!CLOUD) throw new ApiError('This Nuskha was built without Nuskha Cloud', 400);
   if (!licenceToken) throw new ApiError('Enter your Nuskha licence key first (Settings → Nuskha licence)', 403);
   const task = String(body.task ?? '');
-  if (!['ping', 'rx', 'voice', 'munshi'].includes(task)) throw new ApiError('Unknown task', 400);
+  if (!['ping', 'rx', 'voice', 'munshi', 'stock'].includes(task)) throw new ApiError('Unknown task', 400);
+  if (task === 'stock' && !owner) throw new ApiError('Reading medicines from photos is for the owner. Sign in as the owner.', 403);
   if (task === 'munshi' && !owner) throw new ApiError('Nuskha AI chat is for the owner. Sign in as the owner.', 403);
   const payload: Record<string, unknown> = { task, licence: licenceToken };
+  if (task === 'stock') payload.image = body.image;
   if (task === 'rx' || task === 'voice') {
     payload.products = await productNames(db);
     payload.hints = await hints(db).catch(() => []);

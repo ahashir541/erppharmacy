@@ -134,7 +134,7 @@ export interface OfficeBackend {
   /** A back-office list: public.office_<name>(...) (the same call works on the cloud). */
   office<T = unknown>(name: string, ...args: unknown[]): Promise<T>;
   /** Nuskha AI (premium): 'rx' (photo), 'voice' (clip) or 'munshi' (question). */
-  ai<T = unknown>(task: 'ping' | 'rx' | 'voice' | 'munshi', payload: Record<string, unknown>): Promise<AiAnswer<T>>;
+  ai<T = unknown>(task: 'ping' | 'rx' | 'voice' | 'munshi' | 'stock', payload: Record<string, unknown>): Promise<AiAnswer<T>>;
   /** The pharmacist's corrections to the prescription reader: read text → product. */
   rxLearn(lines: Array<{ read: string; product_id: string }>): Promise<void>;
 }

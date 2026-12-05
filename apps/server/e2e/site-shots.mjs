@@ -81,7 +81,7 @@ const SEED = `(async () => {
 })()`;
 
 async function signIn(page) {
-  await page.getByText('Select your profile').waitFor({ timeout: 120_000 });
+  await page.getByRole('heading', { name: 'Select your profile' }).waitFor({ timeout: 120_000 });
   await page.locator('#splash').waitFor({ state: 'detached', timeout: 15_000 }).catch(() => {});
   await wait(2500);
   await shot(page, 'signin');
@@ -126,7 +126,7 @@ async function practice() {
   await p2.goto(`${dev}/src/util.ts`);
   await p2.evaluate(SEED);
   await p2.goto(dev);
-  await p2.getByText('Select your profile').waitFor({ timeout: 120_000 });
+  await p2.getByRole('heading', { name: 'Select your profile' }).waitFor({ timeout: 120_000 });
   await p2.getByText('Syed Hashir Ali').first().click();
   await p2.keyboard.type('1470'); await p2.keyboard.press('Enter');
   await p2.getByRole('heading', { name: 'Dashboard' }).waitFor({ timeout: 30_000 });
@@ -177,8 +177,8 @@ async function ai() {
   await page.addStyleTag({ content: '.licence-bar, .lic-bar { display: none !important; }' });
   await page.getByRole('button', { name: 'Later' }).click({ timeout: 3000 }).catch(() => {});
   await page.getByRole('button', { name: 'Products & stock' }).first().click();
-  await page.getByRole('button', { name: 'Import from Excel' }).click();
-  await page.locator('input[type=file]').setInputFiles(fixture);
+  await page.getByRole('button', { name: /^Import \(Excel/ }).click();
+  await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles(fixture);
   await page.getByRole('button', { name: /^Import \d+ medicines$/ }).click();
   await page.getByText('Stock added').waitFor({ timeout: 180_000 });
   await page.getByRole('button', { name: 'Done' }).click();

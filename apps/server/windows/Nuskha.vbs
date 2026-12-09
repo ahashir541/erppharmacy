@@ -18,7 +18,7 @@ End Function
 
 If Not Ready() Then
   sh.CurrentDirectory = dir
-  sh.Run "cmd /c """ & dir & "\MedFlow-Server.cmd""", 0, False
+  sh.Run "cmd /c """ & dir & "\Nuskha-Server.cmd""", 0, False
   For i = 1 To 90
     WScript.Sleep 1000
     If Ready() Then Exit For

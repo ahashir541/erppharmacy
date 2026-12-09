@@ -3,4 +3,4 @@ Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")
 dir = fso.GetParentFolderName(WScript.ScriptFullName)
 sh.CurrentDirectory = dir
-sh.Run "cmd /c """ & dir & "\MedFlow-Server.cmd"" hidden", 0, False
+sh.Run "cmd /c """ & dir & "\Nuskha-Server.cmd"" hidden", 0, False

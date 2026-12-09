@@ -18,7 +18,7 @@ foreach ($old in @('MedFlow Local')) {
 }
 Get-ScheduledTask -TaskName 'Nuskha Local' -ErrorAction SilentlyContinue | Stop-ScheduledTask -ErrorAction SilentlyContinue
 Get-CimInstance Win32_Process -Filter "Name = 'cmd.exe'" -ErrorAction SilentlyContinue |
-  Where-Object { $_.CommandLine -like '*MedFlow-Server.cmd*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Where-Object { $_.CommandLine -like '*MedFlow-Server.cmd*' -or $_.CommandLine -like '*Nuskha-Server.cmd*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue |
   Where-Object { $_.CommandLine -like '*medflow-server.mjs*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 # The Nuskha window (Nuskha.exe) closes during an update, so its files can be replaced.
@@ -71,12 +71,13 @@ if ($admin) {
 # 5. Desktop icon: Nuskha, a Windows program (Nuskha.exe); an Edge window if it is missing
 $desktop = [Environment]::GetFolderPath('Desktop')
 $shell = New-Object -ComObject WScript.Shell
+Remove-Item (Join-Path $Target 'MedFlow-Server.cmd'), (Join-Path $Target 'MedFlow.vbs'), (Join-Path $Target 'MedFlow.ico') -ErrorAction SilentlyContinue   # files with the old name
 Remove-Item (Join-Path $desktop 'MedFlow.lnk'), (Join-Path $desktop 'MedFlow Backups.lnk') -ErrorAction SilentlyContinue
 $lnk = $shell.CreateShortcut((Join-Path $desktop 'Nuskha.lnk'))
 if (Test-Path "$Target\Nuskha.exe") { $lnk.TargetPath = "$Target\Nuskha.exe"; $lnk.Arguments = '' }
-else { $lnk.TargetPath = "$env:WINDIR\System32\wscript.exe"; $lnk.Arguments = "`"$Target\MedFlow.vbs`"" }
+else { $lnk.TargetPath = "$env:WINDIR\System32\wscript.exe"; $lnk.Arguments = "`"$Target\Nuskha.vbs`"" }
 $lnk.WorkingDirectory = $Target
-$lnk.IconLocation = $(if (Test-Path "$Target\Nuskha.exe") { "$Target\Nuskha.exe,0" } else { "$Target\MedFlow.ico,0" })
+$lnk.IconLocation = $(if (Test-Path "$Target\Nuskha.exe") { "$Target\Nuskha.exe,0" } else { "$Target\Nuskha.ico,0" })
 $lnk.Description = 'Nuskha pharmacy'
 $lnk.Save()
 $b = $shell.CreateShortcut((Join-Path $desktop 'Nuskha Backups.lnk'))

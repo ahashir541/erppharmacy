@@ -749,7 +749,7 @@ export function Updates() {
   const [err, setErr] = useState<string | null>(null);
   const pick = (f: File | undefined) => {
     setFile(f ?? null);
-    const m = f?.name.match(/medflow-local-([0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.]+)?)\.tar\.gz$/);
+    const m = f?.name.match(/(?:medflow|nuskha)-local-([0-9+\.[0-9]+\.[0-9]+(?:-[a-z0-9.]+)?)\.tar\.gz$/);
     if (m) setVersion(m[1]!);
   };
   const upload = async (e: React.FormEvent) => {
@@ -777,7 +777,7 @@ export function Updates() {
       <form className="panel stack" onSubmit={(e) => void upload(e)}>
         <div className="panel-title">Publish a new version</div>
         <p className="muted small">Make the package with <code>node apps/server/build.mjs --update</code> (raise the version in apps/server/package.json first), then upload
-          the <code>medflow-local-x.y.z.tar.gz</code> file. Publish on <strong>beta</strong> first (pharmacies you set to beta), then publish the same file on <strong>stable</strong> for everyone.</p>
+          the <code>nuskha-local-x.y.z.tar.gz</code> file. Publish on <strong>beta</strong> first (pharmacies you set to beta), then publish the same file on <strong>stable</strong> for everyone.</p>
         <div className="form-grid">
           <label className="field"><span>Package file</span><input type="file" accept=".gz" onChange={(e) => pick(e.target.files?.[0])} /></label>
           <label className="field"><span>Version</span><input required value={version} onChange={(e) => setVersion(e.target.value.trim())} placeholder="0.2.0" /></label>

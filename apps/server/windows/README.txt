@@ -35,7 +35,7 @@ MOVE TO A NEW PC
 
 PROBLEMS
   The log is C:\Nuskha\logs\medflow.log. To see Nuskha working in a window, double-click
-  MedFlow-Server.cmd (close any running copy first via Task Manager > node.exe).
+  Nuskha-Server.cmd (close any running copy first via Task Manager > node.exe).
 
 ------------------------------------------------------------------------
 اردو خلاصہ

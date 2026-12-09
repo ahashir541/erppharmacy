@@ -129,7 +129,7 @@ class SetupWindow : Form
         else
         {
             title.Text = "Setup did not finish";
-            text.Text = (error ?? "Nuskha did not start.") + "\r\nSee C:\\Nuskha\\logs\\medflow.log, or send it to Nuskha on WhatsApp for help.";
+            text.Text = (error ?? "Nuskha did not start.") + "\r\nSee C:\\Nuskha\\logs\\nuskha.log, or send it to Nuskha on WhatsApp for help.";
             go.Text = "Try again";
         }
     }

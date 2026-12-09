@@ -2,7 +2,7 @@
 //  1. HQ offers a version at check-in (channel and rollback rules are HQ's).
 //  2. At night (01:00–05:00, after the 23:00 backup), or when the owner presses "Install now":
 //     download, check HQ's signature and the file's SHA-256, back up the data, unpack with tar,
-//     keep a copy of the current program, copy the new one over it, and exit; MedFlow-Server.cmd
+//     keep a copy of the current program, copy the new one over it, and exit; Nuskha-Server.cmd
 //     starts the new version, which runs any new database migrations by itself.
 //  3. If the new version fails to start three times, the startup guard puts the old one back.
 // The data, backups, logs, config, Node itself and the running scripts are never touched.
@@ -19,7 +19,7 @@ export interface UpdateStatus { current: string; offer: UpdateOffer | null; inst
   last_result: string | null; install_window: string }
 
 export const TAR = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
-const KEEP = new Set(['data', 'backups', 'logs', 'config.json', 'backup-key.txt', 'node', 'updates', 'MedFlow-Server.cmd', 'start-hidden.vbs', 'MedFlow.vbs']);
+const KEEP = new Set(['data', 'backups', 'logs', 'config.json', 'backup-key.txt', 'node', 'updates', 'MedFlow-Server.cmd', 'Nuskha-Server.cmd', 'Nuskha.vbs', 'start-hidden.vbs', 'MedFlow.vbs']);
 const PROGRAM = (name: string) => !KEEP.has(name) && !name.startsWith('data-before-restore');
 // The window program (Nuskha.exe and WebView2) is locked while the window is open: an update only
 // adds it to a PC that does not have it yet; a new installer replaces it.
@@ -43,7 +43,7 @@ export function startupGuard(home: string, log: (s: string) => void) {
   }
   fs.writeFileSync(path.join(dir, 'last-result.json'), JSON.stringify({ ok: false, version: st.version, back_to: st.from, at: new Date().toISOString() }));
   fs.rmSync(stateFile, { force: true });
-  process.exit(0);   // MedFlow-Server.cmd starts the old version again
+  process.exit(0);   // Nuskha-Server.cmd starts the old version again
 }
 
 /** Called once the new version is fully up (database open, listening): the update worked. */
@@ -118,7 +118,7 @@ export class Updater {
       const bytes = Buffer.from(await res.arrayBuffer());
       const sha = createHash('sha256').update(bytes).digest('hex');
       if (sha !== signed.sha256 || bytes.length !== signed.size_bytes) throw new ApiError('The downloaded update is damaged (checksum); it was not installed', 400);
-      const pkg = path.join(dir, `medflow-local-${o.version}.tar.gz`);
+      const pkg = path.join(dir, `nuskha-local-${o.version}.tar.gz`);
       fs.writeFileSync(pkg, bytes);
 
       const staging = path.join(dir, 'staging');

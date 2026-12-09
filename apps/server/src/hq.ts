@@ -35,7 +35,7 @@ fs.mkdirSync(cfg.logs, { recursive: true });
 function log(s: string) {
   const line = `${new Date().toISOString()} ${s}`;
   console.log(line);
-  try { fs.appendFileSync(path.join(cfg.logs, 'medflow-hq.log'), `${line}\n`); } catch { /* keep running */ }
+  try { fs.appendFileSync(path.join(cfg.logs, 'nuskha-hq.log'), `${line}\n`); } catch { /* keep running */ }
 }
 
 // ---- Sign in with Google: check Google's signed ID token here, on HQ (never trust the browser) ----
@@ -146,7 +146,7 @@ async function main() {
     // ---- A pharmacy downloads an update (its licence key proves it is a customer) ----
     if (route.startsWith('download/') && req.method === 'GET') {
       const file = route.slice('download/'.length);
-      if (!/^medflow-local-[0-9a-z.-]+\.tar\.gz$/.test(file)) throw new ApiError('Not found', 404);
+      if (!/^(medflow|nuskha)-local-[0-9a-z.-]+\.tar\.gz$/.test(file)) throw new ApiError('Not found', 404);
       const key = String(req.headers['x-licence-key'] ?? '');
       const ok = (await db.query<{ t: string | null }>('select app.licence_key_tenant($1) t', [key])).rows[0]?.t;
       if (!ok) throw new ApiError('A valid licence key is required', 403);
@@ -166,7 +166,7 @@ async function main() {
       if (!/^[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$/.test(version)) throw new ApiError('Version must look like 1.2.3');
       if (!['internal', 'beta', 'stable'].includes(channel)) throw new ApiError('Unknown channel');
       fs.mkdirSync(cfg.releases, { recursive: true });
-      const file = `medflow-local-${version}.tar.gz`;
+      const file = `nuskha-local-${version}.tar.gz`;
       const tmp = path.join(cfg.releases, `${file}.part`);
       const hash = createHash('sha256');
       let size = 0;
@@ -180,7 +180,7 @@ async function main() {
       await new Promise<void>((r, j) => out.end((e?: Error | null) => (e ? j(e) : r())));
       const head = Buffer.alloc(2);
       const fd = fs.openSync(tmp, 'r'); fs.readSync(fd, head, 0, 2, 0); fs.closeSync(fd);
-      if (size < 1024 || head[0] !== 0x1f || head[1] !== 0x8b) { fs.rmSync(tmp, { force: true }); throw new ApiError('Upload the medflow-local-x.y.z.tar.gz file made by the build'); }
+      if (size < 1024 || head[0] !== 0x1f || head[1] !== 0x8b) { fs.rmSync(tmp, { force: true }); throw new ApiError('Upload the nuskha-local-x.y.z.tar.gz file made by the build'); }
       fs.renameSync(tmp, path.join(cfg.releases, file));
       const sha256 = hash.digest('hex');
       const signature = await signClaims({ kind: 'release', app: 'local', version, sha256, size_bytes: size }, key.privateKey);

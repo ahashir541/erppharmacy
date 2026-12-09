@@ -54,7 +54,7 @@ function loadConfig(): Config & { restore: string | null; key: string | null } {
 
 const cfg = loadConfig();
 fs.mkdirSync(cfg.logs, { recursive: true });
-const logFile = path.join(cfg.logs, 'medflow.log');
+const logFile = path.join(cfg.logs, 'nuskha.log');
 function log(s: string) {
   const line = `${new Date().toISOString()} ${s}`;
   console.log(line);
@@ -107,7 +107,7 @@ async function main() {
     await mirror.disable().catch(() => {});
     mirror.forget();
     fs.writeFileSync(eraseMark, JSON.stringify({ pharmacy, by: why, at: new Date().toISOString() }));
-    // Stop; Nuskha starts again by itself (MedFlow-Server.cmd), erases, and shows the setup screen.
+    // Stop; Nuskha starts again by itself (Nuskha-Server.cmd), erases, and shows the setup screen.
     setTimeout(() => { server.close(); void db.close().catch(() => {}).finally(() => process.exit(0)); }, 500);
   };
 

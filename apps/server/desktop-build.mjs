@@ -31,7 +31,7 @@ export function buildSetup(zip, outExe) {
   const csc = path.join(process.env.WINDIR ?? 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
   fs.rmSync(outExe, { force: true });
   execFileSync(csc, ['-nologo', '-target:winexe', '-platform:anycpu', '-optimize+', `-out:${outExe}`,
-    `-win32icon:${path.join(here, 'windows', 'MedFlow.ico')}`, `-win32manifest:${path.join(here, 'windows', 'desktop', 'setup.manifest')}`,
+    `-win32icon:${path.join(here, 'windows', 'Nuskha.ico')}`, `-win32manifest:${path.join(here, 'windows', 'desktop', 'setup.manifest')}`,
     `-resource:${zip},Nuskha.zip`, '-r:System.Windows.Forms.dll', '-r:System.Drawing.dll',
     '-r:System.IO.Compression.dll', '-r:System.IO.Compression.FileSystem.dll',
     path.join(here, 'windows', 'desktop', 'NuskhaSetup.cs')], { stdio: 'pipe' });

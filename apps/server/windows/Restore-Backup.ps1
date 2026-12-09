@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 $home_ = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backups = Join-Path $home_ 'backups'
 if (-not $File) {
-  $list = Get-ChildItem $backups -Filter 'medflow-*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\.tar\.gz(\.enc)?$' } | Sort-Object LastWriteTime -Descending
+  $list = Get-ChildItem $backups -Filter '*-*.tar.gz*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\.tar\.gz(\.enc)?$' } | Sort-Object LastWriteTime -Descending
   if (-not $list) { Write-Host "No backups in $backups"; Read-Host 'Press Enter'; exit 1 }
   Write-Host ''
   for ($i = 0; $i -lt [Math]::Min(15, $list.Count); $i++) { Write-Host ("  {0,2}. {1}   {2:N1} MB" -f ($i + 1), $list[$i].Name, ($list[$i].Length / 1MB)) }
@@ -26,7 +26,7 @@ if ($yes -ne 'YES') { exit 0 }
 Get-ScheduledTask -TaskName 'Nuskha Local' -ErrorAction SilentlyContinue | Stop-ScheduledTask -ErrorAction SilentlyContinue
 Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $_.CommandLine -like '*medflow-server.mjs*' } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-Get-CimInstance Win32_Process -Filter "Name = 'cmd.exe'" | Where-Object { $_.CommandLine -like '*MedFlow-Server.cmd*' } |
+Get-CimInstance Win32_Process -Filter "Name = 'cmd.exe'" | Where-Object { $_.CommandLine -like '*MedFlow-Server.cmd*' -or $_.CommandLine -like '*Nuskha-Server.cmd*' } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Start-Sleep -Seconds 2
 

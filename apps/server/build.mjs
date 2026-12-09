@@ -6,7 +6,7 @@
 //   node/node.exe        Node itself, so the pharmacy PC needs nothing installed (skip: --no-node)
 //   Install-Nuskha.ps1 and the other Windows scripts, README.txt
 // Options: --server-only (skip building the app), --no-node, --zip,
-//          --update (also make release/medflow-local-<version>.tar.gz to upload in Nuskha HQ → Updates)
+//          --update (also make release/nuskha-local-<version>.tar.gz to upload in Nuskha HQ → Updates)
 // The version is apps/server/package.json "version": raise it before each release.
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -87,7 +87,8 @@ for (const f of fs.readdirSync(path.join(here, 'windows'))) {
   if (fs.statSync(path.join(here, 'windows', f)).isFile()) fs.copyFileSync(path.join(here, 'windows', f), path.join(out, f));
 }
 step('Windows program');
-buildWindow(out, { icon: path.join(here, 'windows', 'MedFlow.ico') });
+for (const old of ['MedFlow-Server.cmd', 'MedFlow.vbs', 'MedFlow.ico']) fs.rmSync(path.join(out, old), { force: true });   // the former name
+buildWindow(out, { icon: path.join(here, 'windows', 'Nuskha.ico') });
 fs.writeFileSync(path.join(out, 'VERSION.txt'), `Nuskha Local ${VERSION}\nbuilt ${new Date().toISOString()}\nnode ${process.version}\n`);
 fs.writeFileSync(path.join(out, 'version.json'), `${JSON.stringify({ app: 'local', version: VERSION, built_at: new Date().toISOString() })}\n`);
 
@@ -100,9 +101,9 @@ for (const d of fs.readdirSync(out)) if (/^data-/.test(d)) fs.rmSync(path.join(o
 if (flag('--update')) {
   // Everything except Node itself (pharmacies keep theirs) and the scripts that are running.
   step('Update package');
-  const pkg = path.join(here, 'release', `medflow-local-${VERSION}.tar.gz`);
+  const pkg = path.join(here, 'release', `nuskha-local-${VERSION}.tar.gz`);
   fs.rmSync(pkg, { force: true });
-  const items = fs.readdirSync(out).filter((n) => !['node', 'MedFlow-Server.cmd', 'start-hidden.vbs', 'MedFlow.vbs'].includes(n));
+  const items = fs.readdirSync(out).filter((n) => !['node', 'Nuskha-Server.cmd', 'start-hidden.vbs', 'Nuskha.vbs'].includes(n));
   execSync(`"${TAR}" -czf "${pkg}" -C "${out}" ${items.map((n) => `"${n}"`).join(' ')}`, { stdio: 'inherit' });
   console.log(`Update package: ${pkg} (${(fs.statSync(pkg).size / 1048576).toFixed(1)} MB) — upload it in Nuskha HQ → Updates`);
 }

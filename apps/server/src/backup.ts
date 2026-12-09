@@ -45,7 +45,7 @@ export function decrypt(data: Buffer, key: Buffer): Buffer {
 
 export function listBackups(dir: string): BackupInfo[] {
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter((f) => /^medflow-.*\.tar\.gz(\.enc)?$/.test(f)).map((f) => {
+  return fs.readdirSync(dir).filter((f) => /^(medflow|nuskha)-.*\.tar\.gz(\.enc)?$/.test(f)).map((f) => {
     const st = fs.statSync(path.join(dir, f));
     return { file: f, size: st.size, at: st.mtime.toISOString() };
   }).sort((a, b) => b.at.localeCompare(a.at));
@@ -61,7 +61,7 @@ export async function backupNow(db: PGlite, dir: string, copyDir: string | null,
   const blob = await db.dumpDataDir('gzip');
   const plain = Buffer.from(await blob.arrayBuffer());
   const bytes = key ? encrypt(plain, key) : plain;
-  const file = `medflow-${stamp()}.tar.gz${key ? '.enc' : ''}`;
+  const file = `nuskha-${stamp()}.tar.gz${key ? '.enc' : ''}`;
   const tmp = path.join(dir, `${file}.part`);
   fs.writeFileSync(tmp, bytes);
   fs.renameSync(tmp, path.join(dir, file));

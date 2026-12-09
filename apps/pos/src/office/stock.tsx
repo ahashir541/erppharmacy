@@ -85,7 +85,7 @@ function cartons(r: ProductRow): string {
 
 function AddMedicine(props: PageProps & { onClose: () => void; onSaved: () => void }) {
   const store = isStore();
-  const [f, setF] = useState({ brand_name: '', generic: '', strength: '', manufacturer: '', base_unit: store ? 'piece' : 'tablet', per_strip: '10', strips: '10', per_carton: '', price: '', rack: '', reorder: '', rx: false, controlled: false });
+  const [f, setF] = useState({ brand_name: '', generic: '', strength: '', manufacturer: '', base_unit: store ? 'piece' : 'tablet', per_strip: '10', strips: '10', per_carton: '', price: '', cost: '', rack: '', reorder: '', rx: false, controlled: false });
   const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
   const loose = !store && ['tablet', 'capsule'].includes(f.base_unit);
   const carton = store && Number(f.per_carton) > 1;
@@ -101,6 +101,12 @@ function AddMedicine(props: PageProps & { onClose: () => void; onSaved: () => vo
       retail_unit: retailUnit, rack: f.rack || undefined, reorder_level: f.reorder ? Number(f.reorder) : undefined,
       rx_required: !store && (f.rx || f.controlled), is_controlled: !store && f.controlled }], null);
     if (r.error_count) { const e = r.errors[0] ?? {}; throw new Error(String(e.error ?? e.message ?? JSON.stringify(e))); }
+    const cost = toPaisa(f.cost);
+    if (cost != null) {   // purchase price of one smallest unit, saved on the new product
+      const hit = (await props.db.office<Array<{ id: string; brand_name: string }>>('products', props.branchId, f.brand_name.trim()))
+        .find((p) => p.brand_name.toLowerCase() === f.brand_name.trim().toLowerCase());
+      if (hit) await props.db.ownerCall('edit_product_details', hit.id, { cost }, null);
+    }
   }, props.onSaved);
   return (
     <Modal title="Add product" onClose={props.onClose} wide>
@@ -120,6 +126,7 @@ function AddMedicine(props: PageProps & { onClose: () => void; onSaved: () => vo
           <label className="field"><span>Strips in a box</span><input inputMode="numeric" value={f.strips} onChange={(e) => set('strips', e.target.value)} /></label>
         </>}
         <label className="field"><span>Selling price of {store ? 'one' : 'the'} {loose ? (Number(f.strips) > 1 ? 'box' : 'strip') : f.base_unit} (Rs)</span><input inputMode="decimal" value={f.price} onChange={(e) => set('price', e.target.value)} /></label>
+        <label className="field"><span>Purchase price of one {loose ? (f.base_unit === 'capsule' ? 'capsule' : 'tablet') : f.base_unit} (Rs)</span><input inputMode="decimal" value={f.cost} onChange={(e) => set('cost', e.target.value)} /></label>
         <label className="field"><span>Rack</span><input value={f.rack} onChange={(e) => set('rack', e.target.value)} placeholder="R1-S2" /></label>
         <label className="field"><span>Reorder at ({store ? `${f.base_unit}s` : 'smallest units'})</span><input inputMode="numeric" value={f.reorder} onChange={(e) => set('reorder', e.target.value)} /></label>
         {!store && <label className="check rx-only"><input type="checkbox" checked={f.rx} onChange={(e) => set('rx', e.target.checked)} /> Needs a prescription</label>}
@@ -222,7 +229,8 @@ function AddStock(props: PageProps & { product: ProductRow; onClose: () => void;
   const unit = f.unit || units?.[0]?.code || props.product.base_unit;
   const { busy, error, submit } = useSubmit(() => props.db.ownerCall('receive_opening_stock', props.branchId, [{
     product_id: props.product.id, batch_number: f.batch || null, expiry_date: f.expiry || null, qty: Number(f.qty), unit,
-    total_cost: f.cost ? toPaisa(f.cost) : undefined }], null), props.onSaved);
+    total_cost: f.cost && toPaisa(f.cost) != null ? toPaisa(f.cost)! * Number(f.qty || 0) : undefined }], null), props.onSaved);
+  const unitName = units?.find((u) => u.code === unit)?.name.toLowerCase() ?? unit;
   return (
     <Modal title={`Opening stock · ${props.product.brand_name}`} onClose={props.onClose}>
       <p className="muted">Stock already on the shelf when you start with Nuskha. New deliveries go through Purchases.</p>
@@ -233,7 +241,8 @@ function AddStock(props: PageProps & { product: ProductRow; onClose: () => void;
         <label className="field"><span>Unit</span>
           <select value={unit} onChange={(e) => set('unit', e.target.value)}>{(units ?? []).map((u) => <option key={u.code} value={u.code}>{u.name}{u.factor > 1 ? ` (${u.factor})` : ''}</option>)}</select>
         </label>
-        <label className="field span-2"><span>Total purchase cost (Rs, optional)</span><input inputMode="decimal" value={f.cost} onChange={(e) => set('cost', e.target.value)} /></label>
+        <label className="field"><span>Purchase price of one {unitName} (Rs)</span><input inputMode="decimal" value={f.cost} onChange={(e) => set('cost', e.target.value)} /></label>
+        <div className="field"><span>Total purchase cost</span><strong>{f.cost && f.qty ? `Rs ${((toPaisa(f.cost) ?? 0) * Number(f.qty) / 100).toLocaleString('en-PK')}` : '—'}</strong></div>
         {error && <div className="form-error span-2">{error}</div>}
         <div className="row-actions span-2"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button><button className="btn primary" disabled={busy}>Add stock</button></div>
       </form>

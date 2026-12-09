@@ -68,7 +68,7 @@ try {
   // ---- 1. No internet at the shop ----
   await startServer(true);
   await page.goto(base);
-  await page.getByText('Set up my shop').click();
+  await page.getByText('Set up my pharmacy or general store').click();
   await page.getByLabel('Pharmacy name *').fill(`Live View Test ${Date.now() % 100000}`);
   await page.getByLabel('City').fill('Multan');
   await page.getByRole('button', { name: 'Next' }).click();
@@ -119,7 +119,7 @@ try {
   check('live view turns on and shows a view code', /^NSK(-[A-Z2-9]{4}){4}$/.test(code), code);
   check('Settings says there is no internet right now', await ownerPanel().getByText(/No internet right now/).waitFor({ timeout: 15_000 }).then(() => true, () => false));
 
-  await page.getByRole('button', { name: /^Counter/ }).last().click();
+  await page.locator('.office-top').getByRole('button', { name: /^Counter/ }).click();
   await page.getByLabel('Opening cash (Rs)').fill('5000');
   await page.getByRole('button', { name: 'Open shift' }).click();
   const search = page.getByPlaceholder(/Scan barcode or type medicine/);
@@ -151,7 +151,8 @@ try {
   viewer = await browser.newPage({ viewport: { width: 1366, height: 800 } });
   viewer.on('pageerror', (e) => problems.push(`view: ${e.message}`));
   await viewer.goto(`http://localhost:${homePort}`);
-  await viewer.getByText('I am the owner, at home').click({ timeout: 90_000 });
+  await viewer.getByText('I am the owner: open my shop').click({ timeout: 90_000 });
+  await viewer.getByText('At home or anywhere else').click();
   await viewer.getByPlaceholder('NSK-XXXX-XXXX-XXXX-XXXX').fill(code.toLowerCase());
   await viewer.getByRole('button', { name: 'Open my pharmacy' }).click();
   const live = viewer.locator('.live-banner');

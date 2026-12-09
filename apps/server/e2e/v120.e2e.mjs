@@ -68,7 +68,7 @@ await page.route('**/api/ai/learn', async (route) => { learned.push(JSON.parse(r
 
 try {
   await page.goto(base);
-  await page.getByText('Set up my shop').click();
+  await page.getByText('Set up my pharmacy or general store').click();
   await page.getByLabel('Pharmacy name *').fill('AI Pharmacy');
   await page.getByLabel('City').fill('Karachi');
   await page.getByRole('button', { name: 'Next' }).click();

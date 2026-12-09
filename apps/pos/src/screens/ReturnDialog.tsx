@@ -28,10 +28,20 @@ export function ReturnDialog(props: AppProps & { session: Session; seq: number; 
   // Take the cursor from the POS search box (which keeps grabbing it) into the bill number box.
   useEffect(() => { const t = window.setTimeout(() => billInput.current?.focus(), 50); return () => window.clearTimeout(t); }, []);
 
-  const find = async () => {
+  // The bills that match what is typed so far (the newest when nothing is typed); narrows letter by letter.
+  const [list, setList] = useState<Awaited<ReturnType<typeof backend.recentBills>>>([]);
+  useEffect(() => {
+    if (bill) return;
+    let live = true;
+    const t = window.setTimeout(() => { backend.recentBills(invoice.trim()).then((r) => { if (live) setList(r ?? []); }).catch(() => {}); }, 120);
+    return () => { live = false; window.clearTimeout(t); };
+  }, [invoice, bill]);
+
+  const find = async (pick?: string) => {
     setError(null);
     try {
-      const b = await backend.billForReturn(invoice.trim());
+      const b = await backend.billForReturn((pick ?? invoice).trim());
+      if (pick) setInvoice(pick);
       setBill(b as Bill);
       setMethod((b as Bill).on_khata ? 'udhaar_credit' : 'cash');
       setQty({});
@@ -70,6 +80,16 @@ export function ReturnDialog(props: AppProps & { session: Session; seq: number; 
           <input ref={billInput} placeholder="Bill number, or just its last digits (e.g. 12)" value={invoice} onChange={(e) => setInvoice(e.target.value)} />
           <button className="btn">Find bill</button>
         </form>
+        {!bill && list.length > 0 && (
+          <ul className="results small-results return-picks" role="listbox">
+            {list.map((b) => (
+              <li key={b.invoice_number} role="option" aria-selected={false} onClick={() => void find(b.invoice_number)}>
+                <strong>{b.invoice_number}</strong> · {new Date(b.sold_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                {' · '}{rs(b.grand_total)} · {b.items} item{b.items === 1 ? '' : 's'}{b.customer ? ` · ${b.customer}` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
         {bill && (
           <>
             <div className="muted small">{bill.invoice_number} · {new Date(bill.sold_at).toLocaleString('en-GB')} · {rs(bill.grand_total)}{bill.customer ? ` · ${bill.customer}` : ''}</div>

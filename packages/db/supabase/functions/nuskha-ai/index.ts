@@ -12,10 +12,16 @@ import { serve, adminClient, callerClient, json } from '../_shared/http.ts';
 import { AI, aiAllowed, Busy, chat, hear, licenceClaims, munshiChat, MUNSHI_SYSTEM, parseJson as parse } from '../_shared/ai.ts';
 
 // ---- Who is calling, and may they? ----------------------------------------------------------
-async function allowed(req: Request, body: { licence?: string }): Promise<{ key: string; limit: number | null } | Response> {
+async function allowed(req: Request, body: { licence?: string; task?: string }): Promise<{ key: string; limit: number | null } | Response> {
   if (body.licence) {
-    const a = aiAllowed(await licenceClaims(body.licence));
-    if (!a.ok) return json({ error: a.why, code: a.code }, a.code === 'licence' ? 401 : a.code === 'renew' ? 403 : 402);
+    const claims = await licenceClaims(body.licence);
+    const a = aiAllowed(claims);
+    // Without Pro: voice billing has its own small monthly allowance ('voice_free', set per shop in HQ).
+    const free = claims?.features?.voice_free;
+    if (!a.ok && a.code === 'upgrade' && body.task === 'voice' && free?.enabled && claims) {
+      return { key: `${claims.tenant_id}:voice_free`, limit: free.limit ?? 5 };
+    }
+    if (!a.ok) return json({ error: a.code === 'upgrade' && body.task === 'voice' ? 'Free voice billing is off for this shop. Get Nuskha Pro for voice billing.' : a.why, code: a.code }, a.code === 'licence' ? 401 : a.code === 'renew' ? 403 : 402);
     return { key: a.key, limit: a.limit };
   }
   const caller = callerClient(req);
@@ -65,7 +71,9 @@ serve(async (req) => {
 
   const { data: take, error: takeErr } = await adminClient().rpc('ai_take', { p_key: who.key, p_limit: who.limit, p_units: task === 'munshi' ? 3 : 1 });
   if (takeErr) return json({ error: 'Try again' }, 500);
-  if (!take?.ok) return json({ error: `This month's Nuskha AI limit (${take?.limit}) is used up`, code: 'limit' }, 429);
+  if (!take?.ok) return json({ error: who.key.endsWith(':voice_free')
+    ? `This month's ${take?.limit} free voice bills are used. Get Nuskha Pro for more.`
+    : `This month's Nuskha AI limit (${take?.limit}) is used up`, code: 'limit' }, 429);
 
   const products = Array.isArray(body.products) ? body.products.slice(0, 400).join('; ') : '';
   const hints = Array.isArray(body.hints) ? body.hints.slice(0, 120).map((h: { read: string; product: string }) => `${h.read} → ${h.product}`).join('; ') : '';

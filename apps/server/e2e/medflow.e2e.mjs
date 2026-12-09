@@ -53,7 +53,7 @@ try {
     && h['x-frame-options'] === 'DENY' && !!h['referrer-policy']);
 
   // ---- First-time setup ----
-  await page.getByText('Set up my shop').click();
+  await page.getByText('Set up my pharmacy or general store').click();
   await page.getByLabel('Pharmacy name *').fill('E2E Test Pharmacy');
   await page.getByLabel('City').fill('Karachi');
   await page.getByRole('button', { name: 'Next' }).click();

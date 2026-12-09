@@ -1,8 +1,8 @@
 // Nuskha Local, first start on the main PC: set up the pharmacy in three
 // short steps. On any other PC of the shop: link it as a counter with the owner's PIN.
 import { checkPin } from '@medflow/core';
-import { useState } from 'react';
-import { linkThisPc, serverStatus, setupServer, type LicenceStatus, type ServerStatus } from '../backend/server.ts';
+import { useEffect, useState } from 'react';
+import { findMainPc, joinMainPc, linkThisPc, serverStatus, setupServer, type LicenceStatus, type ServerStatus } from '../backend/server.ts';
 import { errorText } from '../util.ts';
 
 const codeFrom = (city: string, branch: string) => {
@@ -11,7 +11,7 @@ const codeFrom = (city: string, branch: string) => {
 };
 
 export function SetupWizard(props: { status: ServerStatus; onDone: () => void; onOwnerHome?: () => void }) {
-  const [step, setStep] = useState<'choose' | 'shop' | 'owner' | 'counter'>('choose');
+  const [step, setStep] = useState<'choose' | 'shop' | 'owner' | 'counter' | 'owner-where' | 'in-shop'>('choose');
   const [f, setF] = useState({ pharmacy: '', address: '', city: '', phone: '', branch_name: 'Main branch', branch_code: '', owner_name: '', owner_phone: '',
     pin: '', pin2: '', counter_name: 'Counter 1', licence_key: '', footer: 'Get well soon. Medicines once sold can be returned within 7 days with the bill.', shop_type: 'pharmacy' as 'pharmacy' | 'store' });
   const store = f.shop_type === 'store';
@@ -96,16 +96,31 @@ export function SetupWizard(props: { status: ServerStatus; onDone: () => void; o
             <p className="muted">Your pharmacy's records stay on this PC and are backed up every night. Selling keeps working when the internet is down.</p>
             <div className="setup-choices">
               <button type="button" className="setup-choice" onClick={() => setStep('shop')}>
-                <strong>Set up my shop</strong><span className="muted small">Pharmacy or general store: your shop name, owner and PIN. Takes 2 minutes.</span>
+                <strong>Set up my pharmacy or general store</strong><span className="muted small">Pharmacy or general store: your shop name, owner and PIN. Takes 2 minutes.</span>
               </button>
-              {props.onOwnerHome && (
-                <button type="button" className="setup-choice" onClick={props.onOwnerHome}>
-                  <strong>I am the owner, at home: open my shop</strong><span className="muted small">Your shop already runs Nuskha. See it live and make changes from here with the view code and your owner PIN.</span>
-                </button>
-              )}
+              <button type="button" className="setup-choice" onClick={() => setStep('owner-where')}>
+                <strong>I am the owner: open my shop</strong><span className="muted small">Your shop already runs Nuskha. See it and work from this PC, at home or in the shop.</span>
+              </button>
             </div>
           </>
         )}
+        {step === 'owner-where' && (
+          <>
+            <h1>Where is this PC?</h1>
+            <div className="setup-choices">
+              <button type="button" className="setup-choice" onClick={() => setStep('in-shop')}>
+                <strong>In my shop, next to the counter</strong><span className="muted small">No internet needed. This PC joins the counter PC over the shop Wi-Fi, a phone hotspot or a network cable, and shows the same Nuskha, live.</span>
+              </button>
+              {props.onOwnerHome && (
+                <button type="button" className="setup-choice" onClick={props.onOwnerHome}>
+                  <strong>At home or anywhere else</strong><span className="muted small">Over the internet, with your shop's view code and your owner PIN.</span>
+                </button>
+              )}
+            </div>
+            <div className="row-actions"><button type="button" className="btn ghost" onClick={() => setStep('choose')}>Back</button></div>
+          </>
+        )}
+        {step === 'in-shop' && <JoinMainPc onBack={() => setStep('owner-where')} />}
         {step !== 'choose' && <div className="setup-dots">{dots.map((d) => <span key={d} className={d === step ? 'on' : dots.indexOf(d) < dots.indexOf(step as never) ? 'done' : ''} />)}</div>}
         {step === 'shop' && (
           <form className="stack" onSubmit={next('owner')}>
@@ -190,5 +205,68 @@ export function LinkThisPc(props: { status: ServerStatus; onDone: () => void }) 
         <button className="btn primary" disabled={busy}>{busy ? 'Linking…' : 'Link this PC'}</button>
       </form>
     </div>
+  );
+}
+
+/** An extra PC in the shop (the owner's): find the counter PC on this network and open its Nuskha. */
+function JoinMainPc(props: { onBack: () => void }) {
+  const [found, setFound] = useState<Array<{ url: string; pharmacy: string; version: string }> | null>(null);
+  const [manual, setManual] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const search = async () => {
+    setBusy(true); setError(null); setFound(null);
+    try { setFound((await findMainPc()).found); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
+  useEffect(() => { void search(); }, []);
+  const join = async (url: string) => {
+    setBusy(true); setError(null);
+    try { const r = await joinMainPc(url); if (r.join) window.location.replace(r.join); } catch (e) { setError(errorText(e)); setBusy(false); }
+  };
+  return (
+    <>
+      <h1>Join the counter PC</h1>
+      <p className="muted">Connect this PC and the counter PC to the same network: the shop Wi-Fi, your phone's hotspot (mobile data can stay off) or a network cable. Nuskha must be open on the counter PC.</p>
+      {busy && !found && <p className="muted">Looking for Nuskha on this network…</p>}
+      {found && found.length === 0 && <p className="muted">No Nuskha found on this network yet. Check that both PCs are on the same Wi-Fi or hotspot, then search again.</p>}
+      {found && found.length > 0 && (
+        <div className="setup-choices">
+          {found.map((f) => (
+            <button key={f.url} type="button" className="setup-choice" disabled={busy} onClick={() => void join(f.url)}>
+              <strong>{f.pharmacy}</strong><span className="muted small">{f.url} · Nuskha {f.version}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <form className="row-inline" onSubmit={(e) => { e.preventDefault(); if (manual.trim()) void join(manual.trim()); }}>
+        <input placeholder="Or type the address shown in the counter PC's Settings, e.g. 192.168.1.5" value={manual} onChange={(e) => setManual(e.target.value)} />
+        <button className="btn" disabled={busy || !manual.trim()}>Join</button>
+      </form>
+      {error && <div className="form-error">{error}</div>}
+      <div className="row-actions"><button type="button" className="btn ghost" onClick={props.onBack}>Back</button><button type="button" className="btn" disabled={busy} onClick={() => void search()}>Search again</button></div>
+    </>
+  );
+}
+
+/** This PC opens the counter PC's Nuskha: go there, or wait for it to come back on the network. */
+export function JoinedPc(props: { url: string }) {
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let live = true;
+    const check = async () => {
+      try { await fetch(`${props.url}api/status`, { mode: 'no-cors', signal: AbortSignal.timeout(2500) }); if (live) window.location.replace(props.url); }
+      catch { if (live) { setTries((n) => n + 1); window.setTimeout(() => void check(), 4000); } }
+    };
+    void check();
+    return () => { live = false; };
+  }, [props.url]);
+  const leave = async () => { await joinMainPc('').catch(() => {}); window.location.reload(); };
+  return (
+    <div className="boot"><div className="boot-card setup-card">
+      <h1>Connecting to the counter PC</h1>
+      <p className="muted">{tries === 0 ? 'Opening the shop\'s Nuskha…' : 'The counter PC cannot be reached. Turn on the shop Wi-Fi or your phone\'s hotspot and make sure Nuskha is open on the counter PC. This screen keeps trying by itself.'}</p>
+      <p className="muted small">{props.url}</p>
+      <div className="row-actions"><button type="button" className="btn ghost" onClick={() => void leave()}>Use this PC on its own instead</button></div>
+    </div></div>
   );
 }

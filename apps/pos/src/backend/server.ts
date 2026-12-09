@@ -16,7 +16,7 @@ export interface LicenceStatus {
   invoices: Array<{ id: string; invoice_number: string; amount: number; currency: string; due_at: string; status: string }>;
   payment_instructions: string | null;
 }
-export interface ServerStatus { ready: boolean; pharmacy: string | null; version: string; this_pc: boolean; addresses: string[];
+export interface ServerStatus { ready: boolean; pharmacy: string | null; version: string; this_pc: boolean; addresses: string[]; join?: string | null;
   licence: LicenceStatus | null; licensing: boolean; update: UpdateStatus | null }
 export interface UpdateStatus { current: string; installing: boolean; last_error: string | null; last_result: string | null; install_window: string;
   offer: { version?: string; notes?: string; size_bytes?: number; is_rollback?: boolean; must_update?: boolean } | null }
@@ -56,6 +56,9 @@ export async function setupServer(body: Record<string, unknown>): Promise<string
   saveToken(r.token);
   return r.licence_error ?? null;
 }
+/** Nuskha on the other PCs of this shop network (the counter PC), for an extra PC to open. */
+export const findMainPc = () => post<{ found: Array<{ url: string; pharmacy: string; version: string }> }>('find-main', {});
+export const joinMainPc = (url: string) => post<{ join: string | null; pharmacy: string | null }>('join', { url });
 export async function linkThisPc(pin: string, name: string) { saveToken((await post<{ token: string }>('link', { pin, name })).token); }
 
 export class ServerBackend implements PosBackend {
@@ -90,6 +93,7 @@ export class ServerBackend implements PosBackend {
   async closeShift(id: string, counted: number, sessionId: string) { await this.dev('close_drawer', id, counted, null, sessionId); }
   postSale(sale: Record<string, unknown>, sessionId: string) { return this.dev<SaleResult>('post_sale', sale, sessionId); }
   billForReturn(invoice: string) { return this.dev<unknown>('pos_bill_for_return', invoice); }
+  recentBills(q: string) { return this.dev<Array<{ invoice_number: string; sold_at: string; grand_total: number; customer: string | null; items: number }>>('pos_recent_bills', q); }
   postReturn(ret: Record<string, unknown>, sessionId: string) {
     return this.dev<{ return_id: string; return_number: string; refund_total: number }>('post_return', ret, sessionId);
   }

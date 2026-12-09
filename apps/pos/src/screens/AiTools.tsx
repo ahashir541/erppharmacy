@@ -105,12 +105,16 @@ export function AiButtons(props: { backend: PosBackend; pro: boolean; pharmacy: 
       const note = kind === 'voice' ? (r.result.text ? `“${r.result.text}”` : '') : [r.result.doctor && `Dr ${r.result.doctor}`, r.result.patient, r.result.notes].filter(Boolean).join(' · ');
       if (!lines.length) props.say(kind === 'voice' ? 'Could not understand. Please try again.' : 'No medicine could be read from this prescription.');
       else props.onLines(kind, lines, note);
-    } catch (e) { props.say(errorText(e)); } finally { setBusy(null); }
+    } catch (e) {
+      // Without Pro, voice has a few free uses a month: when they are used up (or off), offer Pro.
+      const code = (e as { code?: string }).code;
+      if (kind === 'voice' && !props.pro && (code === 'upgrade' || code === 'limit')) setUpgrade('voice');
+      props.say(errorText(e));
+    } finally { setBusy(null); }
   };
 
   const toggleVoice = async () => {
     if (rec) { rec.stop(); return; }
-    if (!props.pro) { setUpgrade('voice'); return; }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const r = new MediaRecorder(stream);
@@ -148,11 +152,10 @@ export function AiButtons(props: { backend: PosBackend; pro: boolean; pharmacy: 
 
   return (
     <div className="ai-buttons">
-      <button type="button" className={`ai-btn${rec ? ' live' : ''}${busy === 'voice' ? ' busy' : ''}${props.pro ? '' : ' locked'}`} disabled={busy !== null}
-              onClick={() => void toggleVoice()} title={props.pro ? (rec ? 'Stop and fill the bill' : 'Speak the order (Ctrl+Space)') : 'Voice billing · Nuskha Pro'}
+      <button type="button" className={`ai-btn${rec ? ' live' : ''}${busy === 'voice' ? ' busy' : ''}`} disabled={busy !== null}
+              onClick={() => void toggleVoice()} title={rec ? 'Stop and fill the bill' : props.pro ? 'Speak the order (Ctrl+Space)' : 'Speak the order (Ctrl+Space) · a few free each month, more with Nuskha Pro'}
               aria-label={rec ? 'Stop recording' : 'Speak the order'}>
         {rec ? <span className="ai-stop" aria-hidden /> : <MicIcon />}
-        {!props.pro && <span className="ai-lock" aria-hidden>PRO</span>}
       </button>
       <button type="button" className={`ai-btn rx-only${busy === 'rx' ? ' busy' : ''}${props.pro ? '' : ' locked'}`} disabled={busy !== null || !!rec} onClick={pickPhoto}
               title={props.pro ? 'Scan a prescription (Ctrl+Shift+P, or paste a photo)' : 'Prescription reader · Nuskha Pro'} aria-label="Scan a prescription">

@@ -26,7 +26,7 @@ const VERSION = typeof __MEDFLOW_VERSION__ === 'string' ? __MEDFLOW_VERSION__ : 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const home = path.basename(here) === 'dist' ? path.dirname(here) : here;
 
-interface Config { hqUrl: string | null; port: number; data: string; backups: string; copyTo: string | null; backupHour: number; public: string; sql: string; logs: string }
+interface Config { join: string | null; hqUrl: string | null; port: number; data: string; backups: string; copyTo: string | null; backupHour: number; public: string; sql: string; logs: string }
 
 function loadConfig(): Config & { restore: string | null; key: string | null } {
   let file: Partial<Config> = {};
@@ -37,6 +37,7 @@ function loadConfig(): Config & { restore: string | null; key: string | null } {
   const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] ?? null : null; };
   const abs = (p: string) => (path.isAbsolute(p) ? p : path.resolve(home, p));
   return {
+    join: file.join ?? null,
     hqUrl: arg('hq') ?? file.hqUrl ?? null,
     port: Number(arg('port') ?? file.port ?? 5199),
     data: abs(arg('data') ?? file.data ?? 'data'),
@@ -117,11 +118,43 @@ async function main() {
 
     if (route === 'status' && req.method === 'GET') {
       const ph = await pharmacy(db);
-      return send(res, 200, { ready: !!ph, pharmacy: ph?.name ?? null, version: VERSION, this_pc: isLocal(req), addresses: lanAddresses(cfg.port),
+      return send(res, 200, { ready: !!ph, pharmacy: ph?.name ?? null, version: VERSION, this_pc: isLocal(req), addresses: lanAddresses(cfg.port), join: ph ? null : cfg.join,
         licence: ph ? await licence.status() : null, licensing: licence.enabled, update: licence.enabled ? updater.status() : null });
     }
     if (req.method !== 'POST' && route !== 'backups') throw new ApiError('Not found', 404);
     const body = req.method === 'POST' ? await readJson(req) : {};
+
+    // ---- An extra PC in the shop (the owner's, at the back): it opens the main PC's Nuskha, no data here ----
+    if (route === 'find-main' || route === 'join') {
+      if (!isLocal(req)) throw new ApiError('Only on this PC', 403);
+      if (await pharmacy(db)) throw new ApiError('This PC already has its own shop in Nuskha', 409);
+      const probe = async (base: string) => {
+        try {
+          const r = await fetch(`${base}/api/status`, { signal: AbortSignal.timeout(1200) });
+          const j = await r.json() as { ready?: boolean; pharmacy?: string; version?: string };
+          return j.ready && j.pharmacy ? { url: `${base}/`, pharmacy: j.pharmacy, version: j.version ?? '' } : null;
+        } catch { return null; }
+      };
+      if (route === 'join') {
+        const url = String(body.url ?? '').trim().replace(/\/+$/, '');
+        const base = /^https?:\/\//.test(url) ? url : `http://${url}${/:\d+$/.test(url) ? '' : `:${cfg.port}`}`;
+        const found = url ? await probe(base) : null;
+        if (url && !found) throw new ApiError('No Nuskha found there. Is the counter PC on, with Nuskha open, on the same Wi-Fi?');
+        cfg.join = found?.url ?? null;
+        const file = (() => { try { return JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8')) as Record<string, unknown>; } catch { return {}; } })();
+        file.join = cfg.join;
+        fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify(file, null, 2));
+        log(cfg.join ? `This PC now opens the shop's main PC: ${cfg.join}` : 'This PC no longer opens another PC');
+        return send(res, 200, { join: cfg.join, pharmacy: found?.pharmacy ?? null });
+      }
+      // Look on every network this PC is on (shop Wi-Fi, phone hotspot, cable) for a Nuskha that is set up.
+      const mine = new Set(lanAddresses(cfg.port));
+      const nets = [...new Set([...mine].map((a) => a.replace(/^http:\/\/(\d+\.\d+\.\d+)\.\d+:\d+$/, '$1')))];
+      const bases = nets.flatMap((n) => Array.from({ length: 254 }, (_, i) => `http://${n}.${i + 1}:${cfg.port}`)).filter((b) => !mine.has(b));
+      const out: Array<{ url: string; pharmacy: string; version: string }> = [];
+      for (let i = 0; i < bases.length; i += 64) out.push(...(await Promise.all(bases.slice(i, i + 64).map(probe))).filter((x): x is { url: string; pharmacy: string; version: string } => !!x));
+      return send(res, 200, { found: out });
+    }
 
     if (route === 'setup') {
       if (!isLocal(req)) throw new ApiError('Set up Nuskha on the main PC itself (where Nuskha Local is installed)', 403);

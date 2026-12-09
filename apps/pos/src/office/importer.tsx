@@ -59,7 +59,7 @@ export function ImportProducts(props: PageProps & { onClose: () => void; onDone:
 
   const headers = data?.[0] ?? [];
   const body = data?.slice(1) ?? [];
-  const built = data ? buildImportRows(body, mapping, { priceIsPer, ...(isStore() ? { defaultBaseUnit: 'piece' } : {}) }) : null;
+  const built = data ? buildImportRows(body, mapping, { priceIsPer, bigPack: /carton/i.test(headers[mapping.strips_per_box ?? -1] ?? '') ? 'carton' : 'box', ...(isStore() ? { defaultBaseUnit: 'piece' } : {}) }) : null;
 
   /** Rows from any source: the column names may sit under a title, Nuskha finds them. */
   const load = (all: string[][], name: string, from: 'file' | 'paste' | 'photo') => {

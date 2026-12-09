@@ -41,7 +41,7 @@ page.on('request', (r) => {
 
 try {
   await page.goto(base);
-  await page.getByText('Set up my shop').click();
+  await page.getByText('Set up my pharmacy or general store').click();
   await page.getByLabel('Pharmacy name *').fill('Feedback Pharmacy');
   await page.getByLabel('City').fill('Lahore');
   await page.getByRole('button', { name: 'Next' }).click();

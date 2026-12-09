@@ -76,14 +76,14 @@ const SYNONYMS: Record<ImportField, string[]> = {
   brand_name: ['medicine name', 'brand', 'brand name', 'product', 'product name', 'item', 'item name', 'name', 'medicine', 'description'],
   brand_name_ur: ['urdu', 'urdu name', 'name urdu', 'brand urdu'],
   generic: ['generic', 'generic name', 'salt', 'formula', 'composition', 'molecule'],
-  strength: ['strength', 'potency', 'dose', 'mg'],
+  strength: ['strength', 'potency', 'dose', 'mg', 'size', 'weight', 'volume'],
   dosage_form: ['form', 'dosage form', 'type'],
   manufacturer: ['manufacturer', 'company', 'mfg', 'mfr', 'maker', 'principal'],
   category: ['category', 'group', 'class', 'department'],
   barcode: ['barcode', 'bar code', 'ean', 'upc', 'gtin'],
   base_unit: ['smallest unit', 'unit', 'base unit', 'uom'],
   units_per_strip: ['units per strip', 'tablets per strip', 'tabs per strip', 'strip size', 'pack size', 'strip'],
-  strips_per_box: ['strips per box', 'strips per pack', 'box size', 'strips', 'box'],
+  strips_per_box: ['strips per box', 'strips per pack', 'box size', 'strips', 'box', 'items per carton', 'per carton', 'carton size', 'pcs per carton', 'items per box'],
   retail_price: ['retail', 'retail price', 'price', 'mrp', 'sale price', 'selling price', 'rp'],
   rack: ['rack', 'shelf', 'location', 'rack no'],
   reorder_level: ['reorder', 'reorder level', 'reorder point', 'rol'],
@@ -208,6 +208,7 @@ function parseFlag(text: string): boolean | undefined {
 export interface BuildOptions {
   defaultBaseUnit?: string;          // 'tablet'
   priceIsPer?: 'base' | 'strip' | 'box';  // what the price column is for (mapping screen)
+  bigPack?: 'box' | 'carton';         // the name of the big pack ('carton' when the file's column says carton)
 }
 
 /**
@@ -229,12 +230,14 @@ export function buildImportRows(
     try {
       const brand = cell(r, 'brand_name');
       if (!brand) throw new RangeError('brand name is empty');
+      // A file printed in pages repeats its header row ("Item Name, Price, Qty…"): skip it quietly.
+      if (SYNONYMS.brand_name.includes(norm(brand))) return;
       const base = (cell(r, 'base_unit') || opts.defaultBaseUnit || 'tablet').toLowerCase();
       const perStrip = parseWhole(cell(r, 'units_per_strip'), 'units per strip');
       const perBox = parseWhole(cell(r, 'strips_per_box'), 'strips per box');
       const units: ImportRow['units'] = [];
       if (perStrip !== null && perStrip > 1) units.push({ unit: 'strip', factor: perStrip });
-      if (perBox !== null && perBox > 1) units.push({ unit: 'box', factor: (perStrip && perStrip > 1 ? perStrip : 1) * perBox });
+      if (perBox !== null && perBox > 1) units.push({ unit: opts.bigPack ?? 'box', factor: (perStrip && perStrip > 1 ? perStrip : 1) * perBox });
       const row: ImportRow = { brand_name: brand, base_unit: base, units };
       const text = (f: ImportField, key: keyof ImportRow) => {
         const v = cell(r, f);
@@ -256,7 +259,7 @@ export function buildImportRows(
         // bottle has no box) prices its largest pack: box, then strip, then the single unit.
         const per = opts.priceIsPer ?? 'base';
         const has = (p: string) => units.some((u) => u.unit === p);
-        row.retail_unit = per === 'box' && has('box') ? 'box'
+        row.retail_unit = per === 'box' && has(opts.bigPack ?? 'box') ? (opts.bigPack ?? 'box')
           : per !== 'base' && has('strip') ? 'strip'
           : base;
       }

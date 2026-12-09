@@ -10,7 +10,7 @@ import { Pos } from './screens/Pos.tsx';
 import { OpenShift } from './screens/Shift.tsx';
 import { SignIn } from './screens/SignIn.tsx';
 import { LinkCounter, OwnerSignIn } from './screens/CloudOwner.tsx';
-import { LinkThisPc, SetupWizard } from './screens/LocalSetup.tsx';
+import { LinkThisPc, SetupWizard, JoinedPc } from './screens/LocalSetup.tsx';
 import { LicenceBar } from './screens/LicenceBar.tsx';
 import { savedToken, ServerBackend, serverMode, serverStatus, type ServerStatus } from './backend/server.ts';
 import { errorText } from './util.ts';
@@ -131,6 +131,7 @@ export function App() {
 
   if (local) {
     const done = () => window.location.reload();
+    if (local.need === 'setup' && local.status.join) return <JoinedPc url={local.status.join} />;
     if (home && local.need === 'setup') return <OwnerView onLeave={() => setHome(false)} />;
     return local.need === 'setup' ? <SetupWizard status={local.status} onDone={done} onOwnerHome={() => setHome(true)} /> : <LinkThisPc status={local.status} onDone={done} />;
   }

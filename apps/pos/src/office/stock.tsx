@@ -1,3 +1,4 @@
+import { isStore } from '../shop.ts';
 import { useState } from 'react';
 import { toPaisa } from '../util.ts';
 import { ProductDrawer } from './extras.tsx';
@@ -15,11 +16,30 @@ export function Products(props: PageProps) {
   const [editing, setEditing] = useState<ProductRow | null>(null);
   const [detail, setDetail] = useState<ProductRow | null>(null);
   const [importing, setImporting] = useState(false);
-  const { data, error, reload } = useLoad(() => props.db.office<ProductRow[]>('products', props.branchId, q.trim()), [q]);
-  const low = (data ?? []).filter((r) => r.reorder_level !== null && r.sellable <= r.reorder_level);
+  // The whole list loads once; typing filters it at once on this screen (starts with > word starts with > contains).
+  // Only a very big shop (1,000+ products, the list's limit) asks the server for each search.
+  const all = useLoad(() => props.db.office<ProductRow[]>('products', props.branchId, ''), []);
+  const big = (all.data?.length ?? 0) >= 1000;
+  const server = useLoad(() => (big && q.trim() ? props.db.office<ProductRow[]>('products', props.branchId, q.trim()) : Promise.resolve(null)), [q, big]);
+  const term = q.trim().toLowerCase();
+  const rank = (r: ProductRow) => {
+    const name = r.brand_name.toLowerCase();
+    const other = `${r.generic ?? ''} ${r.company ?? ''}`.toLowerCase();
+    if (name.startsWith(term)) return 0;
+    if (name.split(/[^a-z0-9]+/).some((w) => w.startsWith(term))) return 1;
+    if (name.includes(term)) return 2;
+    if (other.split(/[^a-z0-9]+/).some((w) => w.startsWith(term)) || other.includes(term)) return 3;
+    return 9;
+  };
+  const data = (big && term ? server.data : !term ? all.data
+    : all.data?.map((r) => ({ r, k: rank(r) })).filter((x) => x.k < 9).sort((a, b) => a.k - b.k || a.r.brand_name.localeCompare(b.r.brand_name)).map((x) => x.r)) ?? null;
+  const error = all.error ?? server.error;
+  const reload = () => { all.reload(); server.reload(); };
+  const low = (all.data ?? []).filter((r) => r.reorder_level !== null && r.sellable <= r.reorder_level);
   const cols: Col<ProductRow>[] = [
     { label: 'Medicine', value: (r) => <><strong>{r.brand_name}</strong>{r.is_controlled && <span className="tag ctl">Controlled</span>}{r.rx_required && !r.is_controlled && <span className="tag rx">Rx</span>}<div className="muted small">{[r.generic, r.company].filter(Boolean).join(' · ')}</div></>, csv: (r) => r.brand_name },
     { label: 'Packs', value: (r) => r.packs },
+    { label: 'In cartons / boxes', value: (r) => cartons(r), csv: (r) => cartons(r) },
     { label: 'Rack', value: (r) => r.rack_location ?? '' },
     { label: 'Price (biggest pack)', value: (r) => money(r.box_price), num: true, csv: (r) => (r.box_price ?? 0) / 100 },
     { label: 'In stock (smallest unit)', value: (r) => <span className={r.reorder_level !== null && r.sellable <= r.reorder_level ? 'bad-text' : ''}>{r.sellable}</span>, num: true, csv: (r) => r.sellable },
@@ -38,11 +58,11 @@ export function Products(props: PageProps) {
         <button type="button" className="btn primary" onClick={() => setAdding(true)}>+ Add product</button>
       </PageHead>
       <div className="stats">
-        <Stat label="Medicines" value={data?.length ?? <Skel />} />
+        <Stat label="Medicines" value={all.data?.length ?? <Skel />} />
         <Stat label="Low stock" value={low.length} tone={low.length ? 'bad' : undefined} sub="at or below reorder level" />
-        <Stat label="Out of stock" value={(data ?? []).filter((r) => r.sellable <= 0).length} />
+        <Stat label="Out of stock" value={(all.data ?? []).filter((r) => r.sellable <= 0).length} />
       </div>
-      <div className="filters"><input placeholder="Search medicine or generic" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div className="filters"><input placeholder={isStore() ? 'Search product, brand or size' : 'Search medicine or generic'} value={q} onChange={(e) => setQ(e.target.value)} /></div>
       <Table rows={data} error={error} cols={cols} onRow={setDetail} />
       {importing && <ImportProducts {...props} onClose={() => setImporting(false)} onDone={() => { setImporting(false); reload(); }} />}
       {detail && <ProductDrawer {...props} productId={detail.id} name={detail.brand_name} onClose={() => setDetail(null)} />}
@@ -53,44 +73,57 @@ export function Products(props: PageProps) {
   );
 }
 
+/** Stock in its big pack: "12 carton × 24 = 288 piece", or "—" when it has no carton or box. */
+function cartons(r: ProductRow): string {
+  const parts = (r.packs ?? '').split(' · ').map((x) => { const m = /^(.*?)\s+(\d+)$/.exec(x.trim()); return m ? { name: m[1]!, n: Number(m[2]) } : null; }).filter(Boolean) as Array<{ name: string; n: number }>;
+  const big = parts.sort((a, b) => b.n - a.n)[0];
+  if (!big || big.n <= 1) return '—';
+  const base = (r.packs ?? '').split(' · ')[0]?.trim() || 'item';
+  const full = Math.floor(Math.max(r.sellable, 0) / big.n), rest = Math.max(r.sellable, 0) % big.n;
+  return `${full} ${big.name.toLowerCase()} × ${big.n}${rest ? ` + ${rest} ${base.toLowerCase()}` : ''} = ${r.sellable} ${base.toLowerCase()}`;
+}
+
 function AddMedicine(props: PageProps & { onClose: () => void; onSaved: () => void }) {
-  const [f, setF] = useState({ brand_name: '', generic: '', strength: '', manufacturer: '', base_unit: 'tablet', per_strip: '10', strips: '10', price: '', rack: '', reorder: '', rx: false, controlled: false });
+  const store = isStore();
+  const [f, setF] = useState({ brand_name: '', generic: '', strength: '', manufacturer: '', base_unit: store ? 'piece' : 'tablet', per_strip: '10', strips: '10', per_carton: '', price: '', rack: '', reorder: '', rx: false, controlled: false });
   const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
-  const loose = ['tablet', 'capsule'].includes(f.base_unit);
+  const loose = !store && ['tablet', 'capsule'].includes(f.base_unit);
+  const carton = store && Number(f.per_carton) > 1;
   const { busy, error, submit } = useSubmit(async () => {
-    const units = loose ? [
+    const units = store ? (carton ? [{ unit: 'carton', factor: Number(f.per_carton) }] : []) : loose ? [
       ...(Number(f.per_strip) > 1 ? [{ unit: 'strip', factor: Number(f.per_strip) }] : []),
       ...(Number(f.strips) > 1 ? [{ unit: 'box', factor: Number(f.per_strip) * Number(f.strips) }] : []),
     ] : [];
     const retailUnit = loose ? (Number(f.strips) > 1 ? 'box' : Number(f.per_strip) > 1 ? 'strip' : f.base_unit) : f.base_unit;
     const r = await props.db.ownerCall<{ errors: Array<Record<string, unknown>>; error_count: number }>('import_products', [{
-      brand_name: f.brand_name.trim(), generic: f.generic.trim() || undefined, strength: f.strength.trim() || undefined,
+      brand_name: f.brand_name.trim(), generic: store ? undefined : f.generic.trim() || undefined, strength: f.strength.trim() || undefined,
       manufacturer: f.manufacturer.trim() || undefined, base_unit: f.base_unit, units, retail_price: toPaisa(f.price) ?? undefined,
       retail_unit: retailUnit, rack: f.rack || undefined, reorder_level: f.reorder ? Number(f.reorder) : undefined,
-      rx_required: f.rx || f.controlled, is_controlled: f.controlled }], null);
+      rx_required: !store && (f.rx || f.controlled), is_controlled: !store && f.controlled }], null);
     if (r.error_count) { const e = r.errors[0] ?? {}; throw new Error(String(e.error ?? e.message ?? JSON.stringify(e))); }
   }, props.onSaved);
   return (
     <Modal title="Add product" onClose={props.onClose} wide>
       <form className="form-grid" onSubmit={submit}>
-        <label className="field span-2"><span>Product name *</span><input required autoFocus value={f.brand_name} onChange={(e) => set('brand_name', e.target.value)} placeholder="e.g. Panadol 500mg Tablet" /></label>
-        <label className="field"><span>Generic / formula</span><input value={f.generic} onChange={(e) => set('generic', e.target.value)} placeholder="Paracetamol" /></label>
-        <label className="field"><span>Strength</span><input value={f.strength} onChange={(e) => set('strength', e.target.value)} placeholder="500mg" /></label>
-        <label className="field"><span>Company</span><input value={f.manufacturer} onChange={(e) => set('manufacturer', e.target.value)} placeholder="GSK" /></label>
-        <label className="field"><span>Smallest unit</span>
+        <label className="field span-2"><span>Product name *</span><input required autoFocus value={f.brand_name} onChange={(e) => set('brand_name', e.target.value)} placeholder={store ? 'e.g. Colgate Herbal 75g' : 'e.g. Panadol 500mg Tablet'} /></label>
+        {!store && <label className="field"><span>Generic / formula</span><input value={f.generic} onChange={(e) => set('generic', e.target.value)} placeholder="Paracetamol" /></label>}
+        <label className="field"><span>{store ? 'Size' : 'Strength'}</span><input value={f.strength} onChange={(e) => set('strength', e.target.value)} placeholder={store ? '75g, 200ml, Medium' : '500mg'} /></label>
+        <label className="field"><span>{store ? 'Brand / company' : 'Company'}</span><input value={f.manufacturer} onChange={(e) => set('manufacturer', e.target.value)} placeholder={store ? 'Colgate' : 'GSK'} /></label>
+        <label className="field"><span>{store ? 'Sold as' : 'Smallest unit'}</span>
           <select value={f.base_unit} onChange={(e) => set('base_unit', e.target.value)}>
-            {['tablet', 'capsule', 'bottle', 'tube', 'sachet', 'vial', 'ampoule', 'piece'].map((u) => <option key={u} value={u}>{u}</option>)}
+            {(store ? ['piece', 'pack', 'bottle', 'tube', 'box', 'carton', 'dozen', 'kg'] : ['tablet', 'capsule', 'bottle', 'tube', 'sachet', 'vial', 'ampoule', 'piece']).map((u) => <option key={u} value={u}>{u}</option>)}
           </select>
         </label>
+        {store && f.base_unit !== 'carton' && <label className="field"><span>{f.base_unit}s in a carton (optional)</span><input inputMode="numeric" value={f.per_carton} onChange={(e) => set('per_carton', e.target.value)} placeholder="e.g. 72" /></label>}
         {loose && <>
           <label className="field"><span>Tablets in a strip</span><input inputMode="numeric" value={f.per_strip} onChange={(e) => set('per_strip', e.target.value)} /></label>
           <label className="field"><span>Strips in a box</span><input inputMode="numeric" value={f.strips} onChange={(e) => set('strips', e.target.value)} /></label>
         </>}
-        <label className="field"><span>Selling price of the {loose ? (Number(f.strips) > 1 ? 'box' : 'strip') : f.base_unit} (Rs)</span><input inputMode="decimal" value={f.price} onChange={(e) => set('price', e.target.value)} /></label>
+        <label className="field"><span>Selling price of {store ? 'one' : 'the'} {loose ? (Number(f.strips) > 1 ? 'box' : 'strip') : f.base_unit} (Rs)</span><input inputMode="decimal" value={f.price} onChange={(e) => set('price', e.target.value)} /></label>
         <label className="field"><span>Rack</span><input value={f.rack} onChange={(e) => set('rack', e.target.value)} placeholder="R1-S2" /></label>
-        <label className="field"><span>Reorder at (smallest units)</span><input inputMode="numeric" value={f.reorder} onChange={(e) => set('reorder', e.target.value)} /></label>
-        <label className="check rx-only"><input type="checkbox" checked={f.rx} onChange={(e) => set('rx', e.target.checked)} /> Needs a prescription</label>
-        <label className="check rx-only"><input type="checkbox" checked={f.controlled} onChange={(e) => set('controlled', e.target.checked)} /> Controlled drug</label>
+        <label className="field"><span>Reorder at ({store ? `${f.base_unit}s` : 'smallest units'})</span><input inputMode="numeric" value={f.reorder} onChange={(e) => set('reorder', e.target.value)} /></label>
+        {!store && <label className="check rx-only"><input type="checkbox" checked={f.rx} onChange={(e) => set('rx', e.target.checked)} /> Needs a prescription</label>}
+        {!store && <label className="check rx-only"><input type="checkbox" checked={f.controlled} onChange={(e) => set('controlled', e.target.checked)} /> Controlled drug</label>}
         {error && <div className="form-error span-2">{error}</div>}
         <div className="row-actions span-2"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button><button className="btn primary" disabled={busy}>Save product</button></div>
       </form>
@@ -99,17 +132,23 @@ function AddMedicine(props: PageProps & { onClose: () => void; onSaved: () => vo
 }
 
 interface EditData { id: string; brand_name: string; strength: string | null; rack_location: string | null; reorder_level: number | null;
-  rx_required: boolean; is_controlled: boolean; stock: number; base_unit: string | null; units: Array<{ id: string; name: string; factor: number; price: number | null }> }
+  rx_required: boolean; is_controlled: boolean; stock: number; base_unit: string | null; base_code?: string | null; generic?: string | null; company?: string | null;
+  cost?: number | null; units: Array<{ id: string; name: string; code?: string; factor: number; price: number | null }> }
+const SOLD_AS = ['piece', 'pack', 'unit', 'bottle', 'tube', 'box', 'carton', 'dozen', 'kg', 'tablet', 'capsule', 'strip', 'sachet'];
 
 /** Fix a product entered wrong: name, rack, prices, the stock on the shelf, or delete it. */
 function EditProduct(props: PageProps & { product: ProductRow; onClose: () => void; onSaved: () => void }) {
   const { data: d, error: loadError } = useLoad(() => props.db.office<EditData>('product_edit', props.product.id, props.branchId), []);
-  const [f, setF] = useState<null | { name: string; strength: string; rack: string; reorder: string; rx: boolean; controlled: boolean; stock: string; reason: string; prices: Record<string, string> }>(null);
+  const [f, setF] = useState<null | { name: string; strength: string; rack: string; reorder: string; rx: boolean; controlled: boolean; stock: string; reason: string; prices: Record<string, string>;
+    generic: string; company: string; base: string; packUnit: string; packFactor: string; cost: string }>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   if (d && !f) {
     setF({ name: d.brand_name, strength: d.strength ?? '', rack: d.rack_location ?? '', reorder: d.reorder_level == null ? '' : String(d.reorder_level),
            rx: d.rx_required, controlled: d.is_controlled, stock: String(d.stock), reason: '',
-           prices: Object.fromEntries(d.units.map((u) => [u.id, u.price == null ? '' : String(u.price / 100)])) });
+           prices: Object.fromEntries(d.units.map((u) => [u.id, u.price == null ? '' : String(u.price / 100)])),
+           generic: d.generic ?? '', company: d.company ?? '', base: d.base_code ?? (d.base_unit ?? 'piece').toLowerCase(),
+           packUnit: (() => { const b = d.units.filter((u) => u.factor > 1).pop(); return b?.code ?? (b?.name.toLowerCase() ?? ''); })(),
+           packFactor: String(d.units.filter((u) => u.factor > 1).pop()?.factor ?? ''), cost: d.cost == null ? '' : String(d.cost / 100) });
   }
   const set = (k: string, v: unknown) => setF((x) => (x ? { ...x, [k]: v } : x));
   const { busy, error, submit } = useSubmit(async () => {
@@ -118,6 +157,13 @@ function EditProduct(props: PageProps & { product: ProductRow; onClose: () => vo
     await props.db.ownerCall('update_product', d.id, {
       brand_name: f.name.trim(), strength: f.strength.trim() || null, rack_location: f.rack.trim() || null,
       reorder_level: f.reorder.trim() === '' ? null : Number(f.reorder), rx_required: f.rx || f.controlled, is_controlled: f.controlled }, null);
+    const big = d.units.filter((u) => u.factor > 1).pop();
+    const details: Record<string, unknown> = { generic: f.generic, company: f.company };
+    if (f.base !== (d.base_code ?? '')) details.base_unit = f.base;
+    if ((f.packUnit || '') !== (big?.code ?? '') || Number(f.packFactor || 0) !== (big?.factor ?? 0)) { details.pack_unit = f.packUnit; details.pack_factor = f.packFactor; }
+    const cost = f.cost.trim() === '' ? null : toPaisa(f.cost);
+    if (cost != null && cost !== d.cost) details.cost = cost;
+    await props.db.ownerCall('edit_product_details', d.id, details, null);
     for (const u of d.units) {
       const want = f.prices[u.id]?.trim() ?? '';
       const paisa = want === '' ? null : toPaisa(want);
@@ -133,8 +179,16 @@ function EditProduct(props: PageProps & { product: ProductRow; onClose: () => vo
       {!f ? <p className="muted">{loadError ?? 'Loading…'}</p> : (
         <form className="form-grid" onSubmit={submit}>
           <label className="field span-2"><span>Product name *</span><input autoFocus required value={f.name} onChange={(e) => set('name', e.target.value)} /></label>
-          <label className="field"><span>Strength</span><input value={f.strength} onChange={(e) => set('strength', e.target.value)} placeholder="500mg" /></label>
+          <label className="field"><span>{isStore() ? 'Size' : 'Strength'}</span><input value={f.strength} onChange={(e) => set('strength', e.target.value)} placeholder={isStore() ? '75g, 200ml, Medium' : '500mg'} /></label>
           <label className="field"><span>Rack</span><input value={f.rack} onChange={(e) => set('rack', e.target.value)} placeholder="R1-S2" /></label>
+          {!isStore() && <label className="field"><span>Generic / formula</span><input value={f.generic} onChange={(e) => set('generic', e.target.value)} /></label>}
+          <label className="field"><span>{isStore() ? 'Brand / company' : 'Company'}</span><input value={f.company} onChange={(e) => set('company', e.target.value)} /></label>
+          <label className="field"><span>Sold as (one item)</span>
+            <select value={f.base} onChange={(e) => set('base', e.target.value)}>{[...new Set([f.base, ...SOLD_AS])].map((u) => <option key={u} value={u}>{u}</option>)}</select></label>
+          <label className="field"><span>Comes in (big pack)</span>
+            <select value={f.packUnit} onChange={(e) => set('packUnit', e.target.value)}>{[['', '— none —'], ['carton', 'carton'], ['box', 'box'], ['strip', 'strip'], ['dozen', 'dozen'], ['pack', 'pack']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          {f.packUnit && <label className="field"><span>{f.base}s in one {f.packUnit}</span><input inputMode="numeric" value={f.packFactor} onChange={(e) => set('packFactor', e.target.value.replace(/[^0-9]/g, ''))} placeholder="e.g. 24" /></label>}
+          <label className="field"><span>Purchase price of one {f.base} (Rs)</span><input inputMode="decimal" value={f.cost} onChange={(e) => set('cost', e.target.value)} /></label>
           {d!.units.map((u) => (
             <label key={u.id} className="field"><span>Selling price of one {u.name}{u.factor > 1 ? ` (${u.factor})` : ''} (Rs)</span>
               <input inputMode="decimal" value={f.prices[u.id] ?? ''} onChange={(e) => set('prices', { ...f.prices, [u.id]: e.target.value })} /></label>
@@ -143,8 +197,8 @@ function EditProduct(props: PageProps & { product: ProductRow; onClose: () => vo
             <input inputMode="numeric" value={f.stock} onChange={(e) => set('stock', e.target.value.replace(/[^0-9]/g, ''))} /></label>
           <label className="field"><span>Why the stock changed (optional)</span><input value={f.reason} onChange={(e) => set('reason', e.target.value)} placeholder="Entered wrong, broken, counted again…" /></label>
           <label className="field"><span>Reorder at ({d!.base_unit ?? 'smallest unit'})</span><input inputMode="numeric" value={f.reorder} onChange={(e) => set('reorder', e.target.value.replace(/[^0-9]/g, ''))} /></label>
-          <label className="check rx-only"><input type="checkbox" checked={f.rx} onChange={(e) => set('rx', e.target.checked)} /> Needs a prescription</label>
-          <label className="check rx-only"><input type="checkbox" checked={f.controlled} onChange={(e) => set('controlled', e.target.checked)} /> Controlled drug</label>
+          {!isStore() && <label className="check rx-only"><input type="checkbox" checked={f.rx} onChange={(e) => set('rx', e.target.checked)} /> Needs a prescription</label>}
+          {!isStore() && <label className="check rx-only"><input type="checkbox" checked={f.controlled} onChange={(e) => set('controlled', e.target.checked)} /> Controlled drug</label>}
           <p className="muted small span-2">A stock change is saved as a stock correction with its reason (Stock movements), so the history stays true.</p>
           {(error || del.error) && <div className="form-error span-2">{error ?? del.error}</div>}
           <div className="row-between span-2">

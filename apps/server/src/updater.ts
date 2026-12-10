@@ -79,7 +79,23 @@ export class Updater {
     this.offer = o && o.update_available && o.version !== this.failedVersion() ? o : null;
   }
 
+  /** Asks HQ for the licence now (set by main.ts), so a required update's offer arrives at once. */
+  checkNow: (() => Promise<unknown>) | null = null;
+
   start() {
+    // Every minute: has Nuskha HQ asked this shop to update now? Then fetch the offer and install at once.
+    const newer = (a: string, b: string) => { const x = a.split(/[.-]/).map(Number), y = b.split(/[.-]/).map(Number);
+      for (let i = 0; i < 3; i++) { if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0); } return false; };
+    setInterval(() => void (async () => {
+      if (this.installing || !this.hqUrl) return;
+      const key = await this.licenceKey().catch(() => null);
+      if (!key) return;
+      const r = await fetch(`${this.hqUrl}/hq/update-now`, { headers: { 'x-licence-key': key }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+      const j = r && r.ok ? await r.json().catch(() => null) as { required?: string | null } | null : null;
+      if (!j?.required || !newer(j.required, this.version)) return;
+      if (!this.offer?.must_update) await this.checkNow?.();
+      if (this.offer?.must_update && !this.installing) { this.log(`Nuskha HQ asked for ${j.required} now: installing`); await this.install(); }
+    })().catch(() => {}), 60_000);
     // Every 15 minutes: install in the night window (or soon after start when the version is too old).
     this.timer = setInterval(() => {
       const h = new Date().getHours();

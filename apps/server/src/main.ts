@@ -87,6 +87,7 @@ async function main() {
   const updater = new Updater(home, VERSION, licence.hqUrl, () => licence.key, () => licence.licenceKey(),
     () => backupNow(db, cfg.backups, cfg.copyTo, 30, log, bkey), log);
   licence.onLicence = (c) => updater.setOffer(c.update);
+  updater.checkNow = () => licence.checkIn();
   licence.extraStats = () => { const f = updater.failedVersion(); return f ? { update_failed: f } : {}; };
   await licence.start();
   if (licence.enabled) updater.start();

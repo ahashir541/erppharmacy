@@ -156,6 +156,14 @@ async function main() {
       fs.createReadStream(full).pipe(res);
       return;
     }
+    // ---- A shop asks every minute: is an update required right now? (tiny answer) ----
+    if (route === 'update-now' && req.method === 'GET') {
+      const k = String(req.headers['x-licence-key'] ?? '');
+      const tid = (await db.query<{ t: string | null }>('select app.licence_key_tenant($1) t', [k])).rows[0]?.t;
+      if (!tid) throw new ApiError('A valid licence key is required', 403);
+      const v = (await db.query<{ v: string | null }>(`select app.required_version($1, 'local') v`, [tid])).rows[0]?.v ?? null;
+      return send(res, 200, { required: v });
+    }
     // ---- You upload a new Nuskha Local version; HQ signs it ----
     if (route === 'admin/release' && req.method === 'POST') {
       const s = sessions.get((req.headers.authorization ?? '').replace(/^Bearer\s+/i, ''));

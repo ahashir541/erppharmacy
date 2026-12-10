@@ -245,6 +245,8 @@ function PharmacyDetail(props: { id: string; onBack: () => void }) {
         <div className="page-actions">
           <button type="button" className="btn" onClick={() => setModal('edit')}>✎ Edit details</button>
           <button type="button" className="btn" onClick={() => setModal('plan')}>Change plan</button>
+          <button type="button" className="btn" onClick={() => { if (window.confirm(`Update ${p.name} to the newest version now? With internet and Nuskha open, it installs within about 3 minutes; data stays as it is.`))
+            void act(() => call('update_shop_now', p.id, true)); }}>⟳ Update this shop now</button>
           <button type="button" className="btn primary" onClick={() => setModal('billing')}>{x.subscription ? 'Billing' : 'Start billing'}</button>
         </div>
       </div>
@@ -762,6 +764,11 @@ export function Updates() {
       setFile(null); setNotes(''); data.reload();
     } catch (x) { setErr(errorText(x)); } finally { setBusy(false); }
   };
+  const updateAll = async (v: string) => {
+    if (!window.confirm(`Update every shop to ${v} now? Each shop with internet and Nuskha open installs it within about 3 minutes (1 to 2 minutes of no billing). Their data stays as it is.`)) return;
+    setErr(null);
+    try { await call('set_min_version', 'local', v); data.reload(); } catch (x) { setErr(errorText(x)); }
+  };
   const pull = async (id: string, v: string) => {
     if (!window.confirm(`Pull version ${v}? PCs that have not installed it stay where they are; PCs that have it go back to the last good version tonight.`)) return;
     setErr(null);
@@ -797,7 +804,11 @@ export function Updates() {
         { label: 'Size', value: (r) => (r.size_bytes ? `${(r.size_bytes / 1048576).toFixed(1)} MB` : '—'), num: true },
         { label: 'PCs on it', value: (r) => r.pcs, num: true },
         { label: '', value: (r) => (r.rolled_back_at ? <span className="pill bad">Pulled</span>
-          : <button type="button" className="btn small-btn danger" onClick={() => void pull(r.id, r.version)}>Pull</button>) },
+          : <span className="row-actions">
+              {r.channel === 'stable' && (data.data?.min_version === r.version
+                ? <span className="pill good">Required now</span>
+                : <button type="button" className="btn small-btn primary" onClick={() => void updateAll(r.version)}>Update all shops now</button>)}
+              <button type="button" className="btn small-btn danger" onClick={() => void pull(r.id, r.version)}>Pull</button></span>) },
       ]} />
     </>
   );

@@ -116,6 +116,7 @@ export function Pharmacies(props: { openId: string | null; onOpen: (id: string |
   const planNames = Array.from(new Set(all.map((p) => p.plan_name))).sort();
   const rows = all.filter(test).filter((p) => !plan || p.plan_name === plan).filter((p) => !type || (p.shop_type ?? 'pharmacy') === type)
     .filter((p) => !q || `${p.name} ${p.owner_name} ${p.city} ${p.owner_phone}`.toLowerCase().includes(q.toLowerCase()));
+  const latest = (list.data ?? []).map((x) => x.app_version).filter(Boolean).sort((x, y) => String(y).localeCompare(String(x), undefined, { numeric: true }))[0] ?? null;
   return (
     <>
       <PageHead title="Pharmacies" sub="Every pharmacy using Nuskha. Click one to edit it, change its plan, trial or billing.">
@@ -135,7 +136,8 @@ export function Pharmacies(props: { openId: string | null; onOpen: (id: string |
         { label: 'Plan', value: (r) => <>{r.plan_name}<div className="muted small">{r.price !== null ? `${rs(r.price)} / ${r.cycle === 'yearly' ? 'year' : 'month'}` : 'not billed'}</div></> },
         { label: 'Status', value: (r) => <>{pill(r.status)}{r.status === 'trial' && r.trial_ends_at && <div className="muted small">{trialText(r.trial_ends_at)}</div>}</> },
         { label: 'Unpaid', value: (r) => (r.unpaid ? <span className="bad-text">{rs(r.unpaid)}</span> : '—'), num: true },
-        { label: 'Last check-in', value: (r) => <>{ago(r.last_checkin_at)}{r.app_version && <div className="muted small">v{r.app_version}</div>}</> },
+        { label: 'Version', value: (r) => (r.app_version ? <span className={`pill ${latest && r.app_version !== latest ? 'warn' : 'good'}`}>{r.app_version}</span> : <span className="muted">—</span>) },
+        { label: 'Last check-in', value: (r) => ago(r.last_checkin_at) },
         { label: '', value: (r) => (r.owner_phone ? <a className="btn small-btn wa-mini" href={waLink(r.owner_phone)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>WhatsApp</a> : null) },
       ]} />
       {adding && <AddPharmacy onClose={() => { setAdding(false); if (props.openId === 'new') props.onOpen(null); }} onAdded={() => list.reload()} />}
@@ -286,6 +288,7 @@ function PharmacyDetail(props: { id: string; onBack: () => void }) {
               <select value={String(p.release_channel ?? 'stable')} onChange={(e) => void act(() => call('set_release_channel', p.id, e.target.value))} aria-label="Update channel">
                 <option value="stable">With everyone (stable)</option><option value="beta">First (beta)</option><option value="internal">Test pharmacy (internal)</option>
               </select></dd>
+            <dt>Nuskha version</dt><dd>{x.installs[0]?.app_version ?? '—'}</dd>
             <dt>PCs</dt><dd>{x.installs.length ? `${x.installs.length} · last check-in ${ago(x.installs.map((i) => i.last_checkin_at).sort().at(-1) ?? null)}` : <span className="muted">not installed yet</span>}</dd>
           </dl>
         </section>

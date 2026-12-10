@@ -124,6 +124,13 @@ async function main() {
     if (req.method !== 'POST' && route !== 'backups') throw new ApiError('Not found', 404);
     const body = req.method === 'POST' ? await readJson(req) : {};
 
+    // ---- A screen error on any PC of this shop: written to nuskha.log ----
+    if (route === 'client-error') {
+      const b = body as { kind?: string; message?: string; stack?: string; page?: string };
+      log(`Screen error (${String(b.kind ?? '').slice(0, 20)}) on ${clientAddress(req)} ${String(b.page ?? '').slice(0, 80)}: ${String(b.message ?? '').slice(0, 500)} | ${String(b.stack ?? '').replace(/\s+/g, ' ').slice(0, 1200)}`);
+      return send(res, 200, { ok: true });
+    }
+
     // ---- An extra PC in the shop (the owner's, at the back): it opens the main PC's Nuskha, no data here ----
     if (route === 'find-main' || route === 'join') {
       if (!isLocal(req)) throw new ApiError('Only on this PC', 403);

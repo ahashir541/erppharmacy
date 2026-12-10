@@ -211,7 +211,7 @@ export function Suppliers(props: PageProps) {
       <PageHead title="Suppliers" sub="Distributors, what you owe each one, payments and demands">
         {tab === 'list' && <button type="button" className="btn primary" onClick={() => setAdding(true)}>+ New supplier</button>}
       </PageHead>
-      <div className="tabs" role="tablist">
+      <div className="mode-switch page-switch" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'on' : ''} onClick={() => pickTab('list')}>Suppliers</button>
         <button type="button" role="tab" aria-selected={tab === 'demands'} className={tab === 'demands' ? 'on' : ''} onClick={() => pickTab('demands')}>Demands</button>
       </div>

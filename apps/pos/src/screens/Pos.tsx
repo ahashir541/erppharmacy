@@ -491,11 +491,13 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
                     <div className="c-name">{name}
                       {l.product.is_controlled && <span className="tag ctl">{t('pos.controlled')}</span>}
                       {l.product.rx_required && !l.product.is_controlled && <span className="tag rx">{t('pos.rx')}</span>}
+                      {seeCost && costs[l.product.product_id] != null && <span className="tag cost-tag" title="Purchase price (not on the bill)">
+                        Cost {money(costs[l.product.product_id]! * (l.product.units.find((u) => u.product_unit_id === l.unitId)?.factor ?? 1))}</span>}
+                      <button type="button" className="demand-link" title="Running low? Add it to a supplier's demand" onClick={(e) => { e.stopPropagation(); setDemandFor(l); }}>+ Demand</button>
                     </div>
                     <div className="c-sub">
                       {sub}{sub ? ' · ' : ''}
                       <span className={first ? expiryTone(first.expiry) : ''}>{first ? (first.expiry ? `exp ${shortDate(first.expiry)}` : 'no expiry') : t('pos.out_of_stock')}</span>
-                      {seeCost && costs[l.product.product_id] != null && <span className="muted"> · cost {money(costs[l.product.product_id]! * (l.product.units.find((u) => u.product_unit_id === l.unitId)?.factor ?? 1))}</span>}
                     </div>
                   </div>
                   <select className="c-unit" value={l.unitId} onChange={(e) => updateLine(i, { unitId: e.target.value, priceOverride: null })} aria-label={t('pos.col_unit')} onClick={(e) => e.stopPropagation()}>
@@ -520,7 +522,6 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
                            onChange={(e) => { const v = Number(e.target.value); updateLine(i, { discountPct: Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0 }); }}
                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} /><span>%</span></label>
                   <strong className="c-total">{money(r.total)}</strong>
-                  <button type="button" className="btn small-btn ghost demand-btn" title="Running low? Add it to a supplier's demand" onClick={(e) => { e.stopPropagation(); setDemandFor(l); }}>Demand</button>
                   <button type="button" className="row-x" aria-label="Remove" onClick={(e) => { e.stopPropagation(); removeLine(i); }}>✕</button>
                 </div>
               );

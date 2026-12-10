@@ -114,7 +114,7 @@ export function AddToDemand(props: PageProps & { supplierId?: string | null; onC
             : <input autoFocus value={f.q} placeholder="Type 2 letters of the name" onChange={(e) => setF((x) => ({ ...x, q: e.target.value }))} />}
         </label>
         {!pick && (hits.data ?? []).length > 0 && (
-          <ul className="results small-results span-2" role="listbox">
+          <ul className="results small-results return-picks span-2" role="listbox">
             {(hits.data ?? []).slice(0, 8).map((h) => <li key={h.id} role="option" aria-selected={false} onClick={() => setPick(h)}>{h.brand_name}</li>)}
           </ul>
         )}

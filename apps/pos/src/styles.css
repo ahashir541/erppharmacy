@@ -760,3 +760,7 @@ html.nk-own .posc-head :is(button, a, input, select, span, h1, p) { app-region: 
 /* Return: matching bills under the bill box */
 .return-picks { position: static; max-height: 260px; overflow: auto; margin: 6px 0 0; box-shadow: none; border: 1px solid var(--color-border, #e6e8f0); }
 .return-picks li { cursor: pointer; }
+/* Counter: purchase price tag and the demand link beside the item name */
+.cost-tag { background: #fff4dc; color: #8a5300; font-weight: 700; white-space: nowrap; }
+.demand-link { border: 0; background: transparent; color: var(--color-brand, #1a1446); font: 600 12px Inter, system-ui, sans-serif; padding: 2px 6px; margin-inline-start: 4px; border-radius: 6px; cursor: pointer; opacity: .75; }
+.demand-link:hover { opacity: 1; background: rgba(26,20,70,.06); }

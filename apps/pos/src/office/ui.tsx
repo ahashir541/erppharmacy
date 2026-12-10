@@ -1,6 +1,7 @@
 // Small building blocks for the back office: a page header, stat cards, tables, a pop-up and a
 // data loader. Pages stay short and read like the screen.
 import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { OfficeBackend } from '../backend/types.ts';
 import { errorText, rs } from '../util.ts';
 
@@ -117,13 +118,15 @@ export function Modal(props: { title: string; children: ReactNode; onClose: () =
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  return (
+  // Drawn at the top of the app, so the dimmed background always covers the whole window
+  // (a page's entrance animation would otherwise hold it inside that page).
+  return createPortal(
     <div className="modal-backdrop" role="dialog" aria-modal="true" onMouseDown={(e) => { if (e.target === e.currentTarget) props.onClose(); }}>
       <div className={`card${props.wide ? ' wide' : ''}`}>
         <div className="modal-head"><h2>{props.title}</h2><button type="button" className="icon-btn" onClick={props.onClose} aria-label="Close">×</button></div>
         {props.children}
       </div>
-    </div>
+    </div>, document.getElementById('root') ?? document.body
   );
 }
 

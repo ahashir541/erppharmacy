@@ -912,3 +912,5 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .demand-card .stepper { display: inline-flex; align-items: center; gap: 4px; }
 .demand-card .stepper input { width: 56px; text-align: center; }
 @media (max-width: 900px) { .demand-body { grid-template-columns: 1fr; } }
+
+.page-switch { margin: 4px 0 16px; }

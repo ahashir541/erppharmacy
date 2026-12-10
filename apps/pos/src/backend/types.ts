@@ -157,6 +157,7 @@ export interface PosBackend extends OfficeBackend {
   closeShift(drawerSessionId: string, counted: number, sessionId: string): Promise<void>;
   postSale(sale: Record<string, unknown>, sessionId: string): Promise<SaleResult>;
   billForReturn(invoice: string): Promise<unknown>;
+  productCost(productId: string): Promise<number | null>;
   recentBills(q: string): Promise<Array<{ invoice_number: string; sold_at: string; grand_total: number; customer: string | null; items: number }>>;
   postReturn(ret: Record<string, unknown>, sessionId: string): Promise<{ return_id: string; return_number: string; refund_total: number }>;
   receipt(saleId: string): Promise<Receipt>;

@@ -227,9 +227,14 @@ function AddStock(props: PageProps & { product: ProductRow; onClose: () => void;
   const [f, setF] = useState({ batch: '', expiry: '', qty: '', unit: '', cost: '' });
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const unit = f.unit || units?.[0]?.code || props.product.base_unit;
-  const { busy, error, submit } = useSubmit(() => props.db.ownerCall('receive_opening_stock', props.branchId, [{
-    product_id: props.product.id, batch_number: f.batch || null, expiry_date: f.expiry || null, qty: Number(f.qty), unit,
-    total_cost: f.cost && toPaisa(f.cost) != null ? toPaisa(f.cost)! * Number(f.qty || 0) : undefined }], null), props.onSaved);
+  const { busy, error, submit } = useSubmit(async () => {
+    await props.db.ownerCall('receive_opening_stock', props.branchId, [{
+      product_id: props.product.id, batch_number: f.batch || null, expiry_date: f.expiry || null, qty: Number(f.qty), unit,
+      total_cost: f.cost && toPaisa(f.cost) != null ? toPaisa(f.cost)! * Number(f.qty || 0) : undefined }], null);
+    // Also keep it as the product's purchase price (per smallest unit), shown in Edit and on the counter.
+    const per = toPaisa(f.cost); const factor = units?.find((u) => u.code === unit)?.factor ?? 1;
+    if (per != null && per > 0) await props.db.ownerCall('edit_product_details', props.product.id, { cost: Math.round(per / factor) }, null);
+  }, props.onSaved);
   const unitName = units?.find((u) => u.code === unit)?.name.toLowerCase() ?? unit;
   return (
     <Modal title={`Opening stock · ${props.product.brand_name}`} onClose={props.onClose}>

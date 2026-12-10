@@ -211,9 +211,9 @@ export function Reports(props: PageProps) {
   const { data, error } = useLoad(load, [key, from, to]);
   const cols: Col<Record<string, unknown>>[] = data?.[0]
     ? Object.keys(data[0]).filter((k) => !['key', 'product_id', 'user_id', 'tax'].includes(k)).map((k) => {
-        const isMoney = /sales|revenue|cogs|profit|value|amount|discount|returns|gross|net|tax|short/.test(k) && !/bp$|qty|bills|lines|deliveries/.test(k);
+        const isMoney = /sales|revenue|cogs|profit|value|amount|discount|returns|gross|net|tax|short/.test(k) && !/bp$|qty|bills|lines|deliveries|salesman|name/.test(k);
         return { label: k.replace(/_/g, ' '), num: typeof data[0]![k] === 'number' || /^\d+$/.test(String(data[0]![k] ?? '')),
-                 value: (r) => (isMoney ? money(r[k]) : k.endsWith('_bp') ? `${(Number(r[k] ?? 0) / 100).toFixed(1)}%` : typeof r[k] === 'boolean' ? (r[k] ? 'Yes' : '') : String(r[k] ?? '')),
+                 value: (r) => (isMoney && r[k] != null && Number.isFinite(Number(r[k])) ? money(Number(r[k])) : k.endsWith('_bp') ? `${(Number(r[k] ?? 0) / 100).toFixed(1)}%` : typeof r[k] === 'boolean' ? (r[k] ? 'Yes' : '') : String(r[k] ?? '')),
                  csv: (r) => (isMoney ? Number(r[k] ?? 0) / 100 : (r[k] as string | number | null)) };
       })
     : [];

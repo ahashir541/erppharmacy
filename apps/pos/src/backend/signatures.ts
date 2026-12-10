@@ -934,5 +934,9 @@ export const SIGNATURES: Record<string, string[]> = {
     "p_product",
     "p",
     "p_session"
+  ],
+  "my_permissions": [],
+  "pos_product_cost": [
+    "p_product"
   ]
 };

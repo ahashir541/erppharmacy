@@ -191,7 +191,7 @@ async function main() {
       const args = Array.isArray(body.args) ? body.args : [];
       // Back-office screens are the owner's: a counter on its own cannot call them.
       if (body.as !== 'owner' && fn.startsWith('office_')) throw new ApiError('Sign in as the owner on this counter', 403);
-      const claims = body.as === 'owner' ? await ownerClaims(db, counter, sessionId) : device;
+      const claims = body.as === 'owner' ? await ownerClaims(db, counter, sessionId, true) : device;
       return send(res, 200, { r: await asPrincipal(db, claims, (tx) => callFunction(tx, fn, args, body.rows === true)) });
     }
     if (route === 'mirror/status' || route === 'mirror/enable' || route === 'mirror/disable') {

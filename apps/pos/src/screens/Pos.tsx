@@ -123,7 +123,11 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
     return () => window.clearTimeout(timer);
   }, [query]);
 
+  // Purchase price per smallest unit, shown to the owner and managers next to each item (never on the bill).
+  const seeCost = props.session.staff.kind === 'owner' || props.session.staff.roles.some((r) => /manager/i.test(r));
+  const [costs, setCosts] = useState<Record<string, number | null>>({});
   const addProduct = useCallback(async (p: Product, unitId?: string | null) => {
+    if (seeCost && !(p.product_id in costs)) void backend.productCost(p.product_id).then((c) => setCosts((m) => ({ ...m, [p.product_id]: c ?? null }))).catch(() => {});
     setMessage(null);
     // Clear the search at once: the next scan may already be arriving while batches load.
     setQuery('');
@@ -489,6 +493,7 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
                     <div className="c-sub">
                       {sub}{sub ? ' · ' : ''}
                       <span className={first ? expiryTone(first.expiry) : ''}>{first ? (first.expiry ? `exp ${shortDate(first.expiry)}` : 'no expiry') : t('pos.out_of_stock')}</span>
+                      {seeCost && costs[l.product.product_id] != null && <span className="muted"> · cost {money(costs[l.product.product_id]! * (l.product.units.find((u) => u.product_unit_id === l.unitId)?.factor ?? 1))}</span>}
                     </div>
                   </div>
                   <select className="c-unit" value={l.unitId} onChange={(e) => updateLine(i, { unitId: e.target.value, priceOverride: null })} aria-label={t('pos.col_unit')} onClick={(e) => e.stopPropagation()}>

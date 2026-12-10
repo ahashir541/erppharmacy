@@ -145,12 +145,15 @@ export async function counterFor(db: PGlite, token: string | undefined): Promise
 }
 
 /** The owner's claims, only while the owner is signed in (PIN) on this counter. */
-export async function ownerClaims(db: PGlite, c: Counter, sessionId: string | undefined) {
+export async function ownerClaims(db: PGlite, c: Counter, sessionId: string | undefined, allowStaff = false) {
   if (!sessionId) throw new ApiError('Sign in as the owner on this counter', 403);
-  const r = await db.query<{ auth_user_id: string; tenant_id: string }>(`
-    select u.auth_user_id, u.tenant_id from user_sessions s join users u on u.id = s.user_id
-    where s.id = $1 and s.device_id = $2 and s.ended_at is null and u.kind = 'owner' and u.status = 'active'`, [sessionId, c.device_id]);
+  const r = await db.query<{ id: string; kind: string; auth_user_id: string | null; tenant_id: string }>(`
+    select u.id, u.kind, u.auth_user_id, u.tenant_id from user_sessions s join users u on u.id = s.user_id
+    where s.id = $1 and s.device_id = $2 and s.ended_at is null and u.status = 'active'
+      and (u.kind = 'owner' or $3::boolean)`, [sessionId, c.device_id, allowStaff]);
   const o = r.rows[0];
   if (!o) throw new ApiError('Sign in as the owner on this counter', 403);
+  // A manager in the back office: signed in by this server only (claim 'nuskha_staff'); their role decides what they can do.
+  if (o.kind !== 'owner') return { sub: '00000000-0000-0000-0000-000000000000', role: 'authenticated', aal: 'aal2', tenant_id: o.tenant_id, nuskha_staff: o.id };
   return { sub: o.auth_user_id, role: 'authenticated', aal: 'aal2', tenant_id: o.tenant_id };
 }

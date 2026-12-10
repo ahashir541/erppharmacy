@@ -6,6 +6,7 @@ import { cloudEnabled, CloudBackend, openCloudCounter, ownerContext, ownerReady 
 import type { PosBackend, PosContext, Staff } from './backend/types.ts';
 import { tr } from './i18n.ts';
 import { Office } from './office/lazy.tsx';
+import { PAGE_PERM } from './office/pages.ts';
 import { Pos } from './screens/Pos.tsx';
 import { OpenShift } from './screens/Shift.tsx';
 import { SignIn } from './screens/SignIn.tsx';
@@ -42,6 +43,8 @@ export function App() {
   const [fatal, setFatal] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [mode, setMode] = useState<'office' | 'pos'>('office');
+  // A manager's office pages (from their role); null for the owner (everything) and for counter-only staff.
+  const [perms, setPerms] = useState<string[] | null>(null);
   // Nuskha is English only.
   const [lang, setLang] = useState<Lang>('en');
   const started = useRef(false);
@@ -171,22 +174,32 @@ export function App() {
   const toggleLang = () => setLang((l) => (l === 'en' ? 'ur' : 'en'));
 
   if (!session) {
-    return <SignIn {...props} onSignedIn={(s) => { setSession(s); setMode(s.staff.kind === 'owner' ? 'office' : 'pos'); }} onToggleLang={toggleLang} />;
+    return <SignIn {...props} onToggleLang={toggleLang} onSignedIn={(s) => {
+      setSession(s); setPerms(null);
+      if (s.staff.kind === 'owner') { setMode('office'); return; }
+      setMode('pos');
+      // Nuskha Local: staff whose role opens back-office pages (a manager) get the Office too.
+      if (serverMode && 'ownerCall' in backend) {
+        void (backend as { ownerCall<T>(fn: string): Promise<T> }).ownerCall<string[]>('my_permissions').then((p) => {
+          if ((p ?? []).some((x) => Object.values(PAGE_PERM).flat().includes(x))) { setPerms(p); setMode('office'); }
+        }).catch(() => {});
+      }
+    }} />;
   }
   // The owner lands in the back office; staff go straight to the counter.
   if (session.staff.kind === 'owner' && mode === 'office' && cloudEnabled && !ownerOk) {
     // On the cloud the back office needs the owner's own sign-in with 2FA, not just the PIN.
     return <OwnerSignIn onReady={() => setOwnerOk(true)} onCancel={() => setMode('pos')} />;
   }
-  if (session.staff.kind === 'owner' && mode === 'office') {
-    return <Office {...props} session={session} onOpenPos={() => setMode('pos')} onSignOut={() => void signOut()} onToggleLang={toggleLang} />;
+  if ((session.staff.kind === 'owner' || perms) && mode === 'office') {
+    return <Office {...props} perms={session.staff.kind === 'owner' ? null : perms} session={session} onOpenPos={() => setMode('pos')} onSignOut={() => void signOut()} onToggleLang={toggleLang} />;
   }
   if (!ctx.open_shift) {
     return <OpenShift {...props} session={session} onOpened={reload} onSignOut={() => void signOut()}
-                      onBack={session.staff.kind === 'owner' ? () => setMode('office') : undefined} />;
+                      onBack={session.staff.kind === 'owner' || perms ? () => setMode('office') : undefined} />;
   }
   return <Pos {...props} session={session} onSignOut={() => void signOut()} onToggleLang={toggleLang}
-              onBackOffice={session.staff.kind === 'owner' ? () => setMode('office') : undefined} />;
+              onBackOffice={session.staff.kind === 'owner' || perms ? () => setMode('office') : undefined} />;
   })();
   return <>{screen}{serverMode && <LicenceBar />}<WindowControls /></>;
 }

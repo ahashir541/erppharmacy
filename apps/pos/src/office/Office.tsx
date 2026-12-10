@@ -52,13 +52,16 @@ const MENU_KEY = 'nuskha.office.menu';
 const RAIL = new Set(['dashboard', 'todo', 'pos', 'invoices', 'customers', 'products', 'purchases', 'reports', 'settings']);
 
 // Pages the owner's live view (read-only copy from the shop PC) can show.
+import { PAGE_PERM } from './pages.ts';
 const VIEW_PAGES = new Set(['dashboard', 'invoices', 'customers', 'shifts', 'products', 'expiry', 'movements', 'suppliers', 'purchases']);
 
 export function Office(props: AppProps & { session: Session; onOpenPos: () => void; onSignOut: () => void; onToggleLang: () => void;
-                                           viewOnly?: { banner: ReactNode; readOnly?: boolean } }) {
+                                           viewOnly?: { banner: ReactNode; readOnly?: boolean }; perms?: string[] | null }) {
   // Owner laptop: read-only shows a few pages; signed in with the PIN, everything but the counter.
-  const NAV_HERE = props.viewOnly ? NAV.filter((n) => (props.viewOnly!.readOnly === false ? n.key !== 'pos' && n.key !== 'counts' : VIEW_PAGES.has(n.key))) : NAV;
-  const [page, setPage] = useState('dashboard');
+  // A manager (perms given) sees only the pages their role allows.
+  const allowed = (key: string) => !props.perms || key === 'pos' || (PAGE_PERM[key] ?? []).some((p) => props.perms!.includes(p));
+  const NAV_HERE = (props.viewOnly ? NAV.filter((n) => (props.viewOnly!.readOnly === false ? n.key !== 'pos' && n.key !== 'counts' : VIEW_PAGES.has(n.key))) : NAV).filter((n) => allowed(n.key));
+  const [page, setPage] = useState(() => NAV_HERE.find((n) => n.key !== 'pos')?.key ?? 'dashboard');
   // The menu is a slim rail of icons that opens while the pointer is over it (no button). Automated tests
   // can pin it open with MENU_KEY = 'open'.
   const [collapsed] = useState(() => { try { return localStorage.getItem(MENU_KEY) !== 'open'; } catch { return true; } });

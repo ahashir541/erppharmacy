@@ -93,6 +93,7 @@ export class ServerBackend implements PosBackend {
   async closeShift(id: string, counted: number, sessionId: string) { await this.dev('close_drawer', id, counted, null, sessionId); }
   postSale(sale: Record<string, unknown>, sessionId: string) { return this.dev<SaleResult>('post_sale', sale, sessionId); }
   billForReturn(invoice: string) { return this.dev<unknown>('pos_bill_for_return', invoice); }
+  productCost(productId: string) { return this.dev<number | null>('pos_product_cost', productId); }
   recentBills(q: string) { return this.dev<Array<{ invoice_number: string; sold_at: string; grand_total: number; customer: string | null; items: number }>>('pos_recent_bills', q); }
   postReturn(ret: Record<string, unknown>, sessionId: string) {
     return this.dev<{ return_id: string; return_number: string; refund_total: number }>('post_return', ret, sessionId);

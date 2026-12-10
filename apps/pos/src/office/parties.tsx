@@ -1,3 +1,4 @@
+import { Demands } from './demands.tsx';
 import { useMemo, useState } from 'react';
 import { errorText, toPaisa } from '../util.ts';
 import { waPhone } from '../wa.ts';
@@ -30,6 +31,7 @@ export function Customers(props: PageProps) {
     { label: 'Credit limit', value: (r) => money(r.credit_limit), num: true, csv: (r) => (r.credit_limit ?? 0) / 100 },
     { label: 'Udhaar', value: (r) => (r.udhaar_blocked ? <span className="pill bad">Blocked</span> : r.status === 'over_limit' ? <span className="pill bad">Over limit</span> : <span className="pill good">Allowed</span>), csv: (r) => r.status },
     { label: 'Owes', value: (r) => <strong className={r.balance > 0 ? 'warn-text' : ''}>{money(r.balance)}</strong>, num: true, csv: (r) => r.balance / 100 },
+    { label: '', value: (r) => <span onClick={(e) => e.stopPropagation()}><DeleteButton what={r.name} small run={() => props.db.ownerCall('archive_customer', r.customer_id)} onDone={reload} /></span>, csv: () => null },
   ];
   return (
     <>
@@ -195,6 +197,8 @@ function PaymentForm(props: PageProps & { type: 'customer_account' | 'supplier';
 interface SupplierRow { id: string; name: string; phone: string | null; payment_terms_days: number | null; discount_pct?: number | string; balance: number }
 
 export function Suppliers(props: PageProps) {
+  const [tab, setTab] = useState<'list' | 'demands'>(() => { try { return sessionStorage.getItem('nuskha.suppliers.tab') === 'demands' ? 'demands' : 'list'; } catch { return 'list'; } });
+  const pickTab = (t: 'list' | 'demands') => { setTab(t); try { sessionStorage.setItem('nuskha.suppliers.tab', t); } catch { /* private */ } };
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<SupplierRow | null>(null);
   const [open, setOpen] = useState<SupplierRow | null>(null);
@@ -204,9 +208,14 @@ export function Suppliers(props: PageProps) {
   const dueSoon = (ageing.data ?? []).reduce((s, a) => s + Number(a.days_1_30) + Number(a.days_31_60) + Number(a.days_61_90) + Number(a.days_over_90), 0);
   return (
     <>
-      <PageHead title="Suppliers" sub="Distributors, what you owe each one, and payments">
-        <button type="button" className="btn primary" onClick={() => setAdding(true)}>+ New supplier</button>
+      <PageHead title="Suppliers" sub="Distributors, what you owe each one, payments and demands">
+        {tab === 'list' && <button type="button" className="btn primary" onClick={() => setAdding(true)}>+ New supplier</button>}
       </PageHead>
+      <div className="tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'on' : ''} onClick={() => pickTab('list')}>Suppliers</button>
+        <button type="button" role="tab" aria-selected={tab === 'demands'} className={tab === 'demands' ? 'on' : ''} onClick={() => pickTab('demands')}>Demands</button>
+      </div>
+      {tab === 'demands' ? <Demands {...props} /> : <>
       <div className="stats">
         <Stat label="You owe suppliers" value={money(total)} tone="warn" />
         <Stat label="Overdue" value={money(dueSoon)} tone={dueSoon ? 'bad' : undefined} />
@@ -222,6 +231,7 @@ export function Suppliers(props: PageProps) {
       {adding && <NewSupplier {...props} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
       {editing && <NewSupplier {...props} row={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
       {open && <Khata {...props} type="supplier" id={open.id} title={open.name} onClose={() => { setOpen(null); reload(); }} />}
+      </>}
     </>
   );
 }
@@ -246,8 +256,28 @@ function NewSupplier(props: PageProps & { row?: SupplierRow; onClose: () => void
         <label className="field"><span>Usual discount %</span><input inputMode="decimal" value={f.discount} onChange={(e) => set('discount', e.target.value)} placeholder="e.g. 13" /></label>
         <p className="muted small span-2">The discount fills in by itself when you receive a delivery from this supplier.</p>
         {error && <div className="form-error span-2">{error}</div>}
-        <div className="row-actions span-2"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button><button className="btn primary" disabled={busy}>Save supplier</button></div>
+        <div className="row-between span-2">
+          {r ? <DeleteButton what={r.name} run={() => props.db.ownerCall('archive_supplier', r.id)} onDone={props.onSaved} /> : <span />}
+          <span className="row-actions"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button><button className="btn primary" disabled={busy}>Save supplier</button></span>
+        </div>
       </form>
     </Modal>
+  );
+}
+
+/** Delete with a second click to confirm; the server refuses when money is still owed. */
+export function DeleteButton(props: { what: string; small?: boolean; run: () => Promise<unknown>; onDone: () => void }) {
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const go = async () => { setBusy(true); setErr(null); try { await props.run(); props.onDone(); } catch (e) { setErr(errorText(e)); setAsk(false); } finally { setBusy(false); } };
+  return (
+    <span className="row-actions">
+      {err && <span className="bad-text small">{err}</span>}
+      {ask ? <><span className="small">Delete {props.what}?</span>
+        <button type="button" className="btn small-btn danger" disabled={busy} onClick={() => void go()}>{busy ? 'Deleting…' : 'Yes, delete'}</button>
+        <button type="button" className="btn small-btn ghost" onClick={() => setAsk(false)}>No</button></>
+        : <button type="button" className={`btn ${props.small ? 'small-btn ' : ''}ghost bad-text`} onClick={() => setAsk(true)}>Delete</button>}
+    </span>
   );
 }

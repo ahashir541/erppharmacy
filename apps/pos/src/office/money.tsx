@@ -1,5 +1,6 @@
+import { DeleteButton } from './parties.tsx';
 import { useState } from 'react';
-import { toPaisa } from '../util.ts';
+import { errorText, toPaisa } from '../util.ts';
 import { MoveMoney } from './extras.tsx';
 import { useMoneyAccounts } from './parties.tsx';
 import { csvButton, DateRange, dateOf, Modal, money, monthStart, PageHead, Stat, Table, timeOf, useLoad, useSubmit, type Col, type PageProps } from './ui.tsx';
@@ -11,6 +12,7 @@ export function Expenses(props: PageProps) {
   const [from, setFrom] = useState(monthStart(props.today));
   const [to, setTo] = useState(props.today);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<ExpenseRow | null>(null);
   const { data, error, reload } = useLoad(() => props.db.office<ExpenseRow[]>('expenses', props.branchId, from, to), [from, to]);
   const posted = (data ?? []).filter((r) => r.status === 'posted');
   const byCat = Object.entries(posted.reduce<Record<string, number>>((m, r) => ({ ...m, [r.category]: (m[r.category] ?? 0) + Number(r.amount) }), {})).sort((a, b) => b[1] - a[1]);
@@ -21,6 +23,9 @@ export function Expenses(props: PageProps) {
     { label: 'Paid from', value: (r) => (r.paid_from === 'unpaid' ? <span className="pill warn">Unpaid</span> : r.paid_from.replace('_', ' ')), csv: (r) => r.paid_from },
     { label: 'By', value: (r) => r.by ?? '' },
     { label: 'Amount', value: (r) => (r.status === 'voided' ? <s className="muted">{money(r.amount)}</s> : money(r.amount)), num: true, csv: (r) => r.amount / 100 },
+    { label: '', value: (r) => (r.status === 'posted' ? <span className="row-actions">
+        <button type="button" className="btn small-btn" onClick={() => setEditing(r)}>Edit</button>
+        <DeleteButton what="this expense" small run={() => props.db.ownerCall('void_expense', r.id, 'Deleted in Expenses')} onDone={reload} /></span> : <span className="muted small">deleted</span>), csv: () => null },
   ];
   return (
     <>
@@ -34,22 +39,27 @@ export function Expenses(props: PageProps) {
       </div>
       <div className="filters"><DateRange from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t); }} /></div>
       <Table rows={data} error={error} cols={cols} empty="No expenses in these dates." />
+      {editing && <AddExpense {...props} edit={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
       {adding && <AddExpense {...props} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
     </>
   );
 }
 
-function AddExpense(props: PageProps & { onClose: () => void; onSaved: () => void }) {
+function AddExpense(props: PageProps & { edit?: ExpenseRow; onClose: () => void; onSaved: () => void }) {
   const cats = useLoad(() => props.db.office<{ id: string; name: string }[]>('expense_categories'), []);
   const accounts = useMoneyAccounts(props);
-  const [f, setF] = useState({ category: '', description: '', amount: '', date: props.today, from: '' });
+  const e0 = props.edit;
+  const [f, setF] = useState({ category: '', description: e0?.description ?? '', amount: e0 ? String(e0.amount / 100) : '', date: e0?.expense_date ?? props.today, from: '' });
+  if (e0 && !f.category && cats.data) { const c = cats.data.find((x) => x.name === e0.category); if (c) setF((x) => ({ ...x, category: c.id })); }
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const acc = (accounts.data ?? []).find((a) => a.id === f.from);
   const { busy, error, submit } = useSubmit(() => props.db.ownerCall('post_expense', {
     branch_id: props.branchId, category_id: f.category || cats.data?.[0]?.id, description: f.description, amount: toPaisa(f.amount), expense_date: f.date,
-    paid_from: !acc ? 'unpaid' : acc.kind === 'drawer' ? 'drawer' : 'bank_account', ...(acc?.kind === 'drawer' ? { drawer_session_id: acc.id } : acc ? { bank_account_id: acc.id } : {}) }, null), props.onSaved);
+    paid_from: !acc ? 'unpaid' : acc.kind === 'drawer' ? 'drawer' : 'bank_account', ...(acc?.kind === 'drawer' ? { drawer_session_id: acc.id } : acc ? { bank_account_id: acc.id } : {}) }, null)
+    // Editing: the new expense is saved first, then the old one is cancelled, so the books stay right.
+    .then(async (r) => { if (e0) await props.db.ownerCall('void_expense', e0.id, 'Edited in Expenses'); return r; }), props.onSaved);
   return (
-    <Modal title="Add expense" onClose={props.onClose}>
+    <Modal title={e0 ? 'Edit expense' : 'Add expense'} onClose={props.onClose}>
       <form className="form-grid" onSubmit={submit}>
         <label className="field"><span>Category</span><select value={f.category || cats.data?.[0]?.id || ''} onChange={(e) => set('category', e.target.value)}>{(cats.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <label className="field"><span>Date</span><input type="date" value={f.date} onChange={(e) => set('date', e.target.value)} /></label>
@@ -79,6 +89,7 @@ export function Accounts(props: PageProps) {
   return (
     <>
       <PageHead title="Accounts & books" sub="Where the money is, what the business earned, and the accountant's trial balance" />
+      <MoneyAccountsPanel {...props} />
       <div className="tabs">
         {([['cash', 'Cash book'], ['pl', 'Profit & loss'], ['tb', 'Trial balance']] as const).map(([k, l]) => (
           <button key={k} type="button" className={`tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{l}</button>
@@ -242,5 +253,39 @@ export function Reports(props: PageProps) {
         {key.startsWith('profit') && <p className="muted small">Profit = what the medicine sold for (after discounts) minus its average purchase cost in that batch.</p>}
       </section>
     </div>
+  );
+}
+
+/** Bank, JazzCash and other money accounts: rename, or delete an empty one. */
+function MoneyAccountsPanel(props: PageProps) {
+  const accs = useMoneyAccounts(props);
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const banks = (accs.data ?? []).filter((a) => a.kind === 'bank');
+  if (!banks.length) return null;
+  const save = async () => {
+    if (!renaming) return;
+    setErr(null);
+    try { await props.db.ownerCall('update_bank_account', renaming.id, renaming.name); setRenaming(null); accs.reload(); } catch (e) { setErr(errorText(e)); }
+  };
+  return (
+    <section className="panel">
+      <div className="panel-title">Money accounts</div>
+      <ul className="attention">
+        {banks.map((a) => (
+          <li key={a.id}>
+            {renaming?.id === a.id
+              ? <span className="row-actions"><input autoFocus value={renaming.name} onChange={(e) => setRenaming({ id: a.id, name: e.target.value })} />
+                  <button type="button" className="btn small-btn primary" onClick={() => void save()}>Save</button>
+                  <button type="button" className="btn small-btn ghost" onClick={() => setRenaming(null)}>Cancel</button></span>
+              : <span>{a.name}</span>}
+            {a.name !== 'Cash in safe' && renaming?.id !== a.id && <span className="row-actions">
+              <button type="button" className="btn small-btn" onClick={() => setRenaming({ id: a.id, name: a.name })}>Rename</button>
+              <DeleteButton what={a.name} small run={() => props.db.ownerCall('archive_bank_account', a.id)} onDone={accs.reload} /></span>}
+          </li>
+        ))}
+      </ul>
+      {err && <div className="form-error">{err}</div>}
+    </section>
   );
 }

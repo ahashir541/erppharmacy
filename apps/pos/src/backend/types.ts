@@ -158,6 +158,8 @@ export interface PosBackend extends OfficeBackend {
   postSale(sale: Record<string, unknown>, sessionId: string): Promise<SaleResult>;
   billForReturn(invoice: string): Promise<unknown>;
   productCost(productId: string): Promise<number | null>;
+  suppliersForDemand(): Promise<Array<{ id: string; name: string }>>;
+  demandAdd(supplierId: string, unitId: string, qty: number, sessionId: string): Promise<string>;
   recentBills(q: string): Promise<Array<{ invoice_number: string; sold_at: string; grand_total: number; customer: string | null; items: number }>>;
   postReturn(ret: Record<string, unknown>, sessionId: string): Promise<{ return_id: string; return_number: string; refund_total: number }>;
   receipt(saleId: string): Promise<Receipt>;

@@ -938,5 +938,39 @@ export const SIGNATURES: Record<string, string[]> = {
   "my_permissions": [],
   "pos_product_cost": [
     "p_product"
-  ]
+  ],
+  "demand_add": [
+    "p_supplier",
+    "p_product_unit",
+    "p_qty",
+    "p_session"
+  ],
+  "demand_set_qty": [
+    "p_line",
+    "p_qty"
+  ],
+  "office_demands": [],
+  "demand_letter": [
+    "p_po"
+  ],
+  "archive_customer": [
+    "p_customer"
+  ],
+  "archive_supplier": [
+    "p_supplier"
+  ],
+  "update_bank_account": [
+    "p_account",
+    "p_name"
+  ],
+  "archive_bank_account": [
+    "p_account"
+  ],
+  "archive_expense_category": [
+    "p_category"
+  ],
+  "stop_recurring_expense": [
+    "p_recurring"
+  ],
+  "pos_suppliers": []
 };

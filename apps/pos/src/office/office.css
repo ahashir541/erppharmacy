@@ -903,3 +903,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
   .d2-tile strong { font-size: 16px; white-space: normal; overflow: visible; word-break: break-word; }
   .d2-big strong, .d2-bills-num strong { font-size: 28px; }
 }
+
+/* Demands for suppliers */
+.demands { display: grid; gap: 14px; }
+.demand-card { display: grid; gap: 12px; }
+.demand-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.demand-letter { margin: 0; white-space: pre-wrap; font: 13px/1.6 Inter, system-ui, sans-serif; background: var(--color-surface-2, #f4f3fb); border-radius: 12px; padding: 14px 16px; }
+.demand-card .stepper { display: inline-flex; align-items: center; gap: 4px; }
+.demand-card .stepper input { width: 56px; text-align: center; }
+@media (max-width: 900px) { .demand-body { grid-template-columns: 1fr; } }

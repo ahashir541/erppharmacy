@@ -154,6 +154,8 @@ export class LocalBackend implements PosBackend {
   }
   billForReturn(invoice: string) { return this.one<unknown>('select public.pos_bill_for_return($1) r', [invoice]); }
   productCost(productId: string) { return this.one<number | null>('select public.pos_product_cost($1) r', [productId]); }
+  suppliersForDemand() { return this.one<Array<{ id: string; name: string }>>('select public.pos_suppliers() r'); }
+  demandAdd(supplierId: string, unitId: string, qty: number, sessionId: string) { return this.one<string>('select public.demand_add($1, $2, $3, $4)::text r', [supplierId, unitId, qty, sessionId]); }
   recentBills(q: string) { return this.one<Array<{ invoice_number: string; sold_at: string; grand_total: number; customer: string | null; items: number }>>('select public.pos_recent_bills($1) r', [q]); }
   postReturn(ret: Record<string, unknown>, sessionId: string) {
     return this.one<{ return_id: string; return_number: string; refund_total: number }>('select public.post_return($1::jsonb, $2) r', [JSON.stringify(ret), sessionId]);

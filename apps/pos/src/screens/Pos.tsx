@@ -60,7 +60,9 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
   const [custQuery, setCustQuery] = useState('');
   const [custResults, setCustResults] = useState<CustomerHit[]>([]);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [message, setMessage] = useState<{ text: string; tone: 'error' | 'info' } | null>(null);
+  // "Add to demand": something is running low; put it on the supplier's open demand from the counter.
+  const [demandFor, setDemandFor] = useState<CartLine | null>(null);
+  const [message, setMessage] = useState<{ text: string; tone: 'error' | 'info'; demand?: Product } | null>(null);
   const [busy, setBusy] = useState(false);
   const [approvals, setApprovals] = useState<Record<string, string>>({});
   const [prescription, setPrescription] = useState<PrescriptionInfo | null>(null);
@@ -133,7 +135,7 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
     setQuery('');
     setResults([]);
     focusSearch();
-    if (p.stock_base <= 0) { say(`${p.name}: ${t('pos.out_of_stock')}`); return; }
+    if (p.stock_base <= 0) { setMessage({ text: `${p.name}: ${t('pos.out_of_stock')}`, tone: 'error', demand: p }); return; }
     const batches = await backend.batches(p.product_id);
     const preferred = unitId ?? p.units.find((u) => u.unit === 'strip')?.product_unit_id
       ?? [...p.units].sort((a, b) => a.factor - b.factor)[0]!.product_unit_id;
@@ -518,12 +520,19 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
                            onChange={(e) => { const v = Number(e.target.value); updateLine(i, { discountPct: Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0 }); }}
                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} /><span>%</span></label>
                   <strong className="c-total">{money(r.total)}</strong>
+                  <button type="button" className="btn small-btn ghost demand-btn" title="Running low? Add it to a supplier's demand" onClick={(e) => { e.stopPropagation(); setDemandFor(l); }}>Demand</button>
                   <button type="button" className="row-x" aria-label="Remove" onClick={(e) => { e.stopPropagation(); removeLine(i); }}>✕</button>
                 </div>
               );
             })}
           </div>
-          {message && <div className={`message ${message.tone}`} role="status">{message.text}</div>}
+          {message && <div className={`message ${message.tone}`} role="status">{message.text}
+            {message.demand && <> <button type="button" className="btn small-btn" onClick={() => {
+              const p = message.demand!; const u = p.units[p.units.length - 1] ?? p.units[0];
+              if (u) setDemandFor({ key: 'demand', product: p, unitId: u.product_unit_id, qty: 1, batches: [], priceOverride: null, discountPct: 0 });
+            }}>Add to demand</button></>}</div>}
+          {demandFor && <DemandDialog backend={backend} line={demandFor} sessionId={session.sessionId} onClose={() => setDemandFor(null)}
+                                      onDone={(m) => { setDemandFor(null); say(m, 'info'); }} />}
           <div className="posc-chips">
             <span>F3 qty</span><span>F6 disc %</span>
             <button type="button" onClick={() => void hold()} disabled={!cart.lines.length}>F8 hold</button>
@@ -660,6 +669,43 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
         </div>
       )}
       <div id="print-area" aria-hidden />
+    </div>
+  );
+}
+
+/** Counter: add the item to a supplier's open demand (the office sends it on WhatsApp). */
+function DemandDialog(props: { backend: AppProps['backend']; line: CartLine; sessionId: string; onClose: () => void; onDone: (msg: string) => void }) {
+  const [sups, setSups] = useState<Array<{ id: string; name: string }> | null>(null);
+  const [sup, setSup] = useState('');
+  const [qty, setQty] = useState(String(props.line.qty));
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { props.backend.suppliersForDemand().then((s) => { setSups(s ?? []); setSup(s?.[0]?.id ?? ''); }).catch((e) => setErr(errorText(e))); }, []);
+  const unit = props.line.product.units.find((u) => u.product_unit_id === props.line.unitId);
+  const save = async () => {
+    setBusy(true); setErr(null);
+    try {
+      await props.backend.demandAdd(sup, props.line.unitId, Math.max(1, parseInt(qty, 10) || 1), props.sessionId);
+      props.onDone(`${props.line.product.name} added to the demand for ${sups?.find((s) => s.id === sup)?.name ?? 'the supplier'}`);
+    } catch (e) { setErr(errorText(e)); setBusy(false); }
+  };
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" onKeyDown={(e) => { if (e.key === 'Escape') props.onClose(); }}>
+      <div className="card">
+        <h2>Add to demand</h2>
+        <p className="muted">{props.line.product.name}</p>
+        {sups && sups.length === 0 ? <p className="muted">No supplier yet. The owner adds suppliers in Office → Suppliers.</p> : (
+          <div className="form-grid">
+            <label className="field span-2"><span>Supplier</span>
+              <select autoFocus value={sup} onChange={(e) => setSup(e.target.value)}>{(sups ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+            <label className="field"><span>Quantity ({unit ? unit.unit_name.toLowerCase() : 'item'})</span>
+              <input inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} /></label>
+          </div>
+        )}
+        {err && <div className="form-error">{err}</div>}
+        <div className="row-actions"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button>
+          <button type="button" className="btn primary" disabled={busy || !sup} onClick={() => void save()}>{busy ? 'Adding…' : 'Add to demand'}</button></div>
+      </div>
     </div>
   );
 }

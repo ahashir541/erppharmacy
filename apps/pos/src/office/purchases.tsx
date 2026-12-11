@@ -140,7 +140,7 @@ interface GrnDetail { id: string; grn_number: string; supplier_id: string; invoi
   lines: Array<{ product_id: string; brand_name: string; unit_id: string; qty: number; bonus: number; batch: string | null; expiry: string | null;
                  cost: number | null; discount: number | null; scheme?: number | null; retail: number | null; units: ProductPick['units'] }> }
 
-function ReceiveDelivery(props: PageProps & { order: OrderRow | null; edit?: DeliveryRow | null; onClose: () => void; onSaved: () => void }) {
+export function ReceiveDelivery(props: PageProps & { order: OrderRow | null; edit?: DeliveryRow | null; onClose: () => void; onSaved: () => void }) {
   const editing = useLoad(() => (props.edit ? props.db.office<GrnDetail>('grn_detail', props.edit.id) : Promise.resolve(null)), []);
   const [loadedEdit, setLoadedEdit] = useState(false);
   const suppliers = useSuppliers(props);

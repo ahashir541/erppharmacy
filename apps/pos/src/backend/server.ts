@@ -95,6 +95,8 @@ export class ServerBackend implements PosBackend {
   billForReturn(invoice: string) { return this.dev<unknown>('pos_bill_for_return', invoice); }
   productCost(productId: string) { return this.dev<number | null>('pos_product_cost', productId); }
   suppliersForDemand() { return this.dev<Array<{ id: string; name: string }>>('pos_suppliers'); }
+  shops() { return this.dev<Array<CustomerHit & { balance: number }>>('pos_shops'); }
+  wholesalePrice(productUnitId: string) { return this.dev<number | null>('pos_wholesale_price', productUnitId); }
   demandAdd(supplierId: string, unitId: string, qty: number, sessionId: string) { return this.dev<string>('demand_add', supplierId, unitId, qty, sessionId); }
   recentBills(q: string) { return this.dev<Array<{ invoice_number: string; sold_at: string; grand_total: number; customer: string | null; items: number }>>('pos_recent_bills', q); }
   postReturn(ret: Record<string, unknown>, sessionId: string) {

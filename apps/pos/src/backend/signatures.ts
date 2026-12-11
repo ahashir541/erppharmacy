@@ -972,5 +972,25 @@ export const SIGNATURES: Record<string, string[]> = {
   "stop_recurring_expense": [
     "p_recurring"
   ],
-  "pos_suppliers": []
+  "pos_suppliers": [],
+  "platform_update_shop_now": [
+    "p_tenant",
+    "p_on"
+  ],
+  "office_shops": [],
+  "save_shop": [
+    "p"
+  ],
+  "pos_shops": [],
+  "pos_wholesale_price": [
+    "p_product_unit"
+  ],
+  "shop_bill": [
+    "p_account",
+    "p_from",
+    "p_to"
+  ],
+  "shop_bill_periods": [
+    "p_account"
+  ]
 };

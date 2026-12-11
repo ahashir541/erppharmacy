@@ -63,3 +63,98 @@ export function printUdhaarLetter(h: Letterhead, r: LetterFor) {
     window.setTimeout(() => frame.remove(), 60_000);
   }, 250);
 }
+
+// ---- Shop bill (wholesale): a formal A4 bill for one week or month --------------------------------
+export interface ShopBill {
+  shop: { name: string; contact_name: string | null; phone: string | null; address: string | null; account_number: string; bill_cycle: string };
+  from: string; to: string; bills: number;
+  lines: Array<{ date: string; invoice: string; item: string; unit: string; qty: number; rate: number; discount: number; amount: number }>;
+  opening_balance: number; goods: number; paid_at_counter: number; returns: number; payments: number; other: number; closing_balance: number;
+}
+
+export const shopBillNumber = (b: Pick<ShopBill, 'shop' | 'from'>) => `SB-${b.shop.account_number}-${String(b.from).slice(0, 10).replace(/-/g, '')}`;
+const shortDate = (iso: string) => new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+export const billPeriod = (from: string, to: string) => `${shortDate(from)} – ${shortDate(to)}`;
+
+export function shopBillHtml(h: Letterhead, b: ShopBill, today = new Date()): string {
+  const contact = [h.address, h.phone && `Tel ${h.phone}`, h.number && h.number !== h.phone && `WhatsApp ${h.number}`].filter(Boolean).map(esc).join(' · ');
+  const n = (v: number) => esc(rsShort(Number(v)));
+  const rows = b.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(shortDate(l.date))}</td><td>${esc(l.invoice)}</td><td>${esc(l.item)}</td>
+    <td class="r">${esc(l.qty)} ${esc(l.unit)}</td><td class="r">${n(l.rate)}</td><td class="r">${l.discount ? n(l.discount) : '—'}</td><td class="r">${n(l.amount)}</td></tr>`).join('');
+  const sum = (label: string, v: number, sign = '') => `<div><span>${label}</span><span>${sign}${n(v)}</span></div>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Bill ${esc(shopBillNumber(b))} - ${esc(b.shop.name)}</title>
+<style>
+  @page { size: A4; margin: 14mm 14mm 18mm; }
+  * { box-sizing: border-box; }
+  body { font: 9.5pt/1.45 Inter, Arial, sans-serif; color: #1a1f2b; margin: 0; }
+  .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #1b1f4b; padding-bottom: 10px; margin-bottom: 16px; }
+  .head h1 { font: 700 20pt/1.1 Inter, Arial, sans-serif; color: #1b1f4b; margin: 0 0 4px; }
+  .head .c { font-size: 9pt; color: #555; }
+  .head .doc { text-align: right; }
+  .head .doc b { display: block; font-size: 15pt; letter-spacing: .06em; color: #1b1f4b; }
+  .parties { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 14px; }
+  .parties > div { flex: 1; border: 1px solid #d5d8e0; border-radius: 6px; padding: 9px 12px; }
+  .parties .k { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .08em; color: #777; margin-bottom: 3px; }
+  .parties strong { font-size: 11pt; }
+  .meta div { display: flex; justify-content: space-between; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  th { background: #1b1f4b; color: #fff; font-weight: 600; text-align: left; padding: 6px 7px; font-size: 8.5pt; }
+  td { padding: 5px 7px; border-bottom: 1px solid #e3e5eb; vertical-align: top; }
+  tr:nth-child(even) td { background: #f6f7fa; }
+  .r { text-align: right; white-space: nowrap; }
+  th.r { text-align: right; }
+  .empty { text-align: center; color: #777; padding: 16px; }
+  .bottom { display: flex; justify-content: space-between; gap: 24px; page-break-inside: avoid; }
+  .note { flex: 1; font-size: 8.5pt; color: #555; }
+  .box { width: 290px; border: 1px solid #c9ccd6; border-radius: 6px; padding: 8px 12px; }
+  .box div { display: flex; justify-content: space-between; padding: 2.5px 0; }
+  .box .t { font-weight: 700; font-size: 11.5pt; border-top: 2px solid #1b1f4b; margin-top: 5px; padding-top: 7px; color: #1b1f4b; }
+  .sign { display: flex; justify-content: space-between; margin-top: 46px; page-break-inside: avoid; }
+  .sign div { width: 190px; border-top: 1px solid #333; padding-top: 4px; font-size: 8.5pt; text-align: center; }
+  .foot { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; font-size: 7.5pt; color: #999; }
+</style></head><body>
+  <div class="head">
+    <div><h1>${esc(h.pharmacy)}</h1><div class="c">${contact}</div></div>
+    <div class="doc"><b>BILL</b>${esc(b.shop.bill_cycle === 'weekly' ? 'Weekly statement' : 'Monthly statement')}</div>
+  </div>
+  <div class="parties">
+    <div><div class="k">Billed to</div><strong>${esc(b.shop.name)}</strong>
+      ${b.shop.contact_name ? `<div>${esc(b.shop.contact_name)}</div>` : ''}${b.shop.address ? `<div>${esc(b.shop.address)}</div>` : ''}${b.shop.phone ? `<div>${esc(b.shop.phone)}</div>` : ''}</div>
+    <div class="meta"><div class="k">Bill details</div>
+      <div><span>Bill no.</span><strong>${esc(shopBillNumber(b))}</strong></div>
+      <div><span>Period</span><span>${esc(billPeriod(b.from, b.to))}</span></div>
+      <div><span>Account no.</span><span>${esc(b.shop.account_number)}</span></div>
+      <div><span>Date</span><span>${esc(longDate(today))}</span></div></div>
+  </div>
+  <table><thead><tr><th>#</th><th>Date</th><th>Invoice</th><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Discount</th><th class="r">Amount</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="8" class="empty">No goods taken in this period.</td></tr>'}</tbody></table>
+  <div class="bottom">
+    <div class="note">${esc(b.bills)} invoice${b.bills === 1 ? '' : 's'} in this period.<br>Please pay the balance due by cash, bank transfer, Easypaisa or JazzCash and share the receipt with us.</div>
+    <div class="box">
+      ${sum('Previous balance', b.opening_balance)}
+      ${sum('Goods this period', b.goods, '+ ')}
+      ${b.paid_at_counter ? sum('Paid at the counter', b.paid_at_counter, '− ') : ''}
+      ${b.returns ? sum('Returns', b.returns, '− ') : ''}
+      ${sum('Payments received', b.payments, '− ')}
+      ${b.other ? sum('Other adjustments', b.other, b.other > 0 ? '+ ' : '') : ''}
+      <div class="t"><span>Balance due</span><span>${n(b.closing_balance)}</span></div>
+    </div>
+  </div>
+  <div class="sign"><div>Received by</div><div>For ${esc(h.pharmacy)}</div></div>
+  <div class="foot">Generated by Nuskha · nuskhapk.vercel.app</div>
+</body></html>`;
+}
+
+/** Opens the print window for any document (choose "Save as PDF" to share it). */
+export function printHtml(html: string) {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument!;
+  doc.open(); doc.write(html); doc.close();
+  window.setTimeout(() => {
+    frame.contentWindow?.focus();
+    frame.contentWindow?.print();
+    window.setTimeout(() => frame.remove(), 60_000);
+  }, 250);
+}

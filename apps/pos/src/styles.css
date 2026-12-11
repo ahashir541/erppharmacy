@@ -764,3 +764,21 @@ html.nk-own .posc-head :is(button, a, input, select, span, h1, p) { app-region: 
 .cost-tag { background: #fff4dc; color: #8a5300; font-weight: 700; white-space: nowrap; }
 .demand-link { border: 0; background: transparent; color: var(--color-brand, #1a1446); font: 600 12px Inter, system-ui, sans-serif; padding: 2px 6px; margin-inline-start: 4px; border-radius: 6px; cursor: pointer; opacity: .75; }
 .demand-link:hover { opacity: 1; background: rgba(26,20,70,.06); }
+
+/* Wholesale: selling to a shop we supply */
+.posc-nav.on-soft { background: #ecebf8; color: #1a1446; }
+.wholesale-tag { margin-right: 6px; background: #e8f6ee; color: #1d6b3f; font-weight: 700; font-size: 11px; vertical-align: middle; }
+.shop-picker { width: min(520px, 94vw); display: grid; gap: 12px; }
+.shop-picker h2, .shop-picker p { margin: 0; }
+.shop-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; border: 1px solid var(--color-border, #e6e8f0); border-radius: 12px; }
+.shop-list li + li { border-top: 1px solid var(--color-border, #e6e8f0); }
+.shop-list li.muted { padding: 12px 14px; }
+.shop-list button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border: 0; background: transparent; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.shop-list button:hover, .shop-list button:focus-visible { background: #f1f0f9; }
+.shop-list button > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.shop-list strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shop-list small { color: var(--muted, #6b7a8d); }
+.shop-list .owes { color: #8a5300; font-weight: 700; white-space: nowrap; }
+.shop-list .muted { white-space: nowrap; }
+.shop-search { width: 100%; height: 44px; padding: 0 14px; border: 1px solid var(--color-border, #e6e8f0); border-radius: 12px; font: 15px Inter, system-ui, sans-serif; }
+.shop-search:focus { outline: none; border-color: #1a1446; box-shadow: 0 0 0 3px #ecebf8; }

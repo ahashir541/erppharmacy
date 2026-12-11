@@ -44,7 +44,8 @@ try {
 await db.exec(read('test-support', 'pgtap-shim.sql'));
 await db.exec(read('test-support', 'fixtures.sql'));
 
-for (const file of sqlFiles('tests', 'database')) {
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
+for (const file of sqlFiles('tests', 'database').filter((f) => !only || f.includes(only))) {
   // Real pgTAP is an extension; locally the shim stands in for it.
   const sql = read('tests', 'database', file).replace(/^create extension if not exists pgtap.*$/m, '');
   try {

@@ -73,6 +73,8 @@ export interface CustomerHit {
   can_buy_on_account: boolean;
   udhaar_status: 'allowed' | 'blocked' | 'over_limit' | 'no_limit_set';
   available_credit: number | null;
+  /** A shop we supply (wholesale): priced at the wholesale price. */
+  is_shop?: boolean;
 }
 
 export interface HeldBill {
@@ -159,6 +161,8 @@ export interface PosBackend extends OfficeBackend {
   billForReturn(invoice: string): Promise<unknown>;
   productCost(productId: string): Promise<number | null>;
   suppliersForDemand(): Promise<Array<{ id: string; name: string }>>;
+  shops(): Promise<Array<CustomerHit & { balance: number }>>;
+  wholesalePrice(productUnitId: string): Promise<number | null>;
   demandAdd(supplierId: string, unitId: string, qty: number, sessionId: string): Promise<string>;
   recentBills(q: string): Promise<Array<{ invoice_number: string; sold_at: string; grand_total: number; customer: string | null; items: number }>>;
   postReturn(ret: Record<string, unknown>, sessionId: string): Promise<{ return_id: string; return_number: string; refund_total: number }>;

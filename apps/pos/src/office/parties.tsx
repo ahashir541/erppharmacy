@@ -1,4 +1,5 @@
 import { Demands } from './demands.tsx';
+import { Shops } from './shops.tsx';
 import { useMemo, useState } from 'react';
 import { errorText, toPaisa } from '../util.ts';
 import { waPhone } from '../wa.ts';
@@ -197,9 +198,11 @@ function PaymentForm(props: PageProps & { type: 'customer_account' | 'supplier';
 interface SupplierRow { id: string; name: string; phone: string | null; payment_terms_days: number | null; discount_pct?: number | string; balance: number }
 
 export function Suppliers(props: PageProps) {
-  const [tab, setTab] = useState<'list' | 'demands'>(() => { try { return sessionStorage.getItem('nuskha.suppliers.tab') === 'demands' ? 'demands' : 'list'; } catch { return 'list'; } });
-  const pickTab = (t: 'list' | 'demands') => { setTab(t); try { sessionStorage.setItem('nuskha.suppliers.tab', t); } catch { /* private */ } };
+  type Tab = 'list' | 'shops' | 'demands';
+  const [tab, setTab] = useState<Tab>(() => { try { const t = sessionStorage.getItem('nuskha.suppliers.tab'); return t === 'demands' || t === 'shops' ? t : 'list'; } catch { return 'list'; } });
+  const pickTab = (t: Tab) => { setTab(t); try { sessionStorage.setItem('nuskha.suppliers.tab', t); } catch { /* private */ } };
   const [adding, setAdding] = useState(false);
+  const [addingShop, setAddingShop] = useState(false);
   const [editing, setEditing] = useState<SupplierRow | null>(null);
   const [open, setOpen] = useState<SupplierRow | null>(null);
   const { data, error, reload } = useLoad(() => props.db.office<SupplierRow[]>('suppliers'), []);
@@ -208,14 +211,16 @@ export function Suppliers(props: PageProps) {
   const dueSoon = (ageing.data ?? []).reduce((s, a) => s + Number(a.days_1_30) + Number(a.days_31_60) + Number(a.days_61_90) + Number(a.days_over_90), 0);
   return (
     <>
-      <PageHead title="Suppliers" sub="Distributors, what you owe each one, payments and demands">
+      <PageHead title="Suppliers" sub="Distributors, shops you supply, payments and demands">
         {tab === 'list' && <button type="button" className="btn primary" onClick={() => setAdding(true)}>+ New supplier</button>}
+        {tab === 'shops' && <button type="button" className="btn primary" onClick={() => setAddingShop(true)}>+ New shop</button>}
       </PageHead>
       <div className="mode-switch page-switch" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'on' : ''} onClick={() => pickTab('list')}>Suppliers</button>
+        <button type="button" role="tab" aria-selected={tab === 'shops'} className={tab === 'shops' ? 'on' : ''} onClick={() => pickTab('shops')}>Shops we supply</button>
         <button type="button" role="tab" aria-selected={tab === 'demands'} className={tab === 'demands' ? 'on' : ''} onClick={() => pickTab('demands')}>Demands</button>
       </div>
-      {tab === 'demands' ? <Demands {...props} /> : <>
+      {tab === 'demands' ? <Demands {...props} /> : tab === 'shops' ? <Shops {...props} adding={addingShop} onAdding={setAddingShop} /> : <>
       <div className="stats">
         <Stat label="You owe suppliers" value={money(total)} tone="warn" />
         <Stat label="Overdue" value={money(dueSoon)} tone={dueSoon ? 'bad' : undefined} />

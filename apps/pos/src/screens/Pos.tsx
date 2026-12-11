@@ -12,6 +12,8 @@ import { W } from '../shop.ts';
 import { ModeSwitch } from '../modeswitch.tsx';
 import { WindowControls } from '../winframe.tsx';
 import { PhotoButton } from '../photo.tsx';
+import { ReceiveDelivery } from '../office/purchases.tsx';
+import type { PageProps } from '../office/ui.tsx';
 
 const ONLINE: PaymentMethod[] = ['jazzcash', 'easypaisa', 'bank_transfer'];
 const METHODS: Array<{ id: PaymentMethod; key: 'sale.cash' | 'sale.card' | 'sale.jazzcash' | 'sale.easypaisa' | 'pos.bank_transfer' }> = [
@@ -49,7 +51,7 @@ type Dialog =
 interface HeldCart { lines: Array<{ product: Product; unitId: string; qty: number; discountPct: number; priceOverride: number | null }>;
                      billDiscount: number; customer: CustomerHit | null; note: string }
 
-export function Pos(props: AppProps & { session: Session; onSignOut: () => void; onToggleLang: () => void; onBackOffice?: (() => void) | undefined }) {
+export function Pos(props: AppProps & { session: Session; onSignOut: () => void; onToggleLang: () => void; onBackOffice?: (() => void) | undefined; perms?: string[] | null }) {
   const { t, ctx, backend, session, lang } = props;
   const [cart, setCart] = useState<CartState>(emptyCart);
   const [selected, setSelected] = useState(0);
@@ -62,6 +64,11 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
   const [dialog, setDialog] = useState<Dialog>(null);
   // "Add to demand": something is running low; put it on the supplier's open demand from the counter.
   const [demandFor, setDemandFor] = useState<CartLine | null>(null);
+  // Wholesale: selling to a shop we supply, and receiving a delivery from the counter.
+  const [shopPick, setShopPick] = useState(false);
+  const [receiving, setReceiving] = useState(false);
+  const canReceive = props.session.staff.kind === 'owner' || (props.perms ?? []).includes('purchases.receive');
+  const [whole, setWhole] = useState<Record<string, number | null>>({});
   const [message, setMessage] = useState<{ text: string; tone: 'error' | 'info'; demand?: Product } | null>(null);
   const [busy, setBusy] = useState(false);
   const [approvals, setApprovals] = useState<Record<string, string>>({});
@@ -175,6 +182,27 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
     focusSearch();
   };
 
+  // A shop's bill starts at the wholesale (trade) price; a price typed on the line stays as typed.
+  const isShop = cart.customer?.is_shop === true;
+  useEffect(() => {
+    if (!isShop) return;
+    const need = [...new Set(cart.lines.filter((l) => l.priceOverride === null && !(l.unitId in whole)).map((l) => l.unitId))];
+    for (const u of need) {
+      setWhole((m) => ({ ...m, [u]: null }));
+      void backend.wholesalePrice(u).then((v) => setWhole((m) => ({ ...m, [u]: v ?? null }))).catch(() => {});
+    }
+    if (cart.lines.some((l) => l.priceOverride === null && whole[l.unitId] != null)) {
+      setCart((c) => ({ ...c, lines: c.lines.map((l) => (l.priceOverride === null && whole[l.unitId] != null ? { ...l, priceOverride: whole[l.unitId]! } : l)) }));
+    }
+  }, [isShop, cart.lines, whole]);
+  const pickShop = (c: CustomerHit) => {
+    setCart((s) => ({ ...s, customer: c, lines: s.lines.map((l) => ({ ...l, priceOverride: null })) }));
+    setShopPick(false);
+    notify(`Selling to ${c.name} at wholesale prices`);
+    focusSearch();
+  };
+  const clearCustomer = () => setCart((c) => ({ ...c, customer: null, lines: c.customer?.is_shop ? c.lines.map((l) => ({ ...l, priceOverride: null })) : c.lines }));
+  const pageProps: PageProps = useMemo(() => ({ db: backend as unknown as PageProps['db'], branchId: ctx.branch.id, today: ctx.today, go: () => {} }), [backend, ctx]);
   const updateLine = (i: number, patch: Partial<CartLine>) => setCart((c) => ({ ...c, lines: c.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
   const removeLine = (i: number) => {
     const before = cart;
@@ -400,6 +428,8 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
         <button type="button" className="posc-nav" onClick={() => setDialog({ kind: 'return' })} title="Return (F11)"><Ico d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />Return</button>
         <button type="button" className="posc-nav" onClick={() => void showHeld()} title="Held bills (F9)"><Ico d="M6 3h12v18H6zM9 7h6M9 11h6" />Held
           {heldCount > 0 && <span className="posc-badge">{heldCount}</span>}</button>
+        <button type="button" className={`posc-nav${isShop ? ' on-soft' : ''}`} onClick={() => setShopPick(true)} title="Sell to a shop you supply (wholesale)"><Ico d="M3 9l1.5-5h15L21 9M3 9h18v11H3zM9 20v-6h6v6" />Shop sale</button>
+        {canReceive && <button type="button" className="posc-nav" onClick={() => setReceiving(true)} title="Receive a delivery from a supplier"><Ico d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10" />Delivery</button>}
         {props.onBackOffice && <button type="button" className="posc-nav" onClick={props.onBackOffice} aria-label="Back office" title="Back office"><Ico d="M4 20V10M10 20V4M16 20v-7M22 20H2" />Office</button>}
         <span className="posc-fill" />
         <button type="button" className="posc-nav danger" onClick={() => setDialog({ kind: 'close_shift' })} title="Count the cash and end this shift"><Ico d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0" />Close</button>
@@ -550,8 +580,8 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
           {cart.customer ? (
             <div className="posc-who" title={cart.customer.account_number}>
               <span className="posc-avatar" aria-hidden>{initials(cart.customer.name)}</span>
-              <div><strong>{cart.customer.name}</strong><span>{[cart.customer.phone, customerStatus(cart.customer)].filter(Boolean).join(' · ')}</span></div>
-              <button type="button" onClick={() => { setCart((c) => ({ ...c, customer: null })); window.setTimeout(() => custRef.current?.focus(), 0); }}>Change</button>
+              <div><strong>{cart.customer.name}</strong><span>{isShop && <span className="tag wholesale-tag">Wholesale</span>}{[cart.customer.phone, customerStatus(cart.customer)].filter(Boolean).join(' · ')}</span></div>
+              <button type="button" onClick={() => { clearCustomer(); window.setTimeout(() => custRef.current?.focus(), 0); }}>Change</button>
             </div>
           ) : (
             <span className="search-wrap cust-wrap">
@@ -645,6 +675,9 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
       {dialog?.kind === 'ai' && <AiReview backend={backend} kind={dialog.ai} lines={dialog.lines} note={dialog.note}
         onAdd={(picks) => { setDialog(null); void addMany(picks); }} onClose={() => { setDialog(null); focusSearch(); }} />}
       {dialog?.kind === 'held' && <HeldDialog {...props} bills={dialog.bills} onResume={(b) => void resume(b)} onClose={() => { setDialog(null); focusSearch(); }} />}
+      {shopPick && <ShopPicker backend={backend} onPick={pickShop} onClose={() => { setShopPick(false); focusSearch(); }} />}
+      {receiving && <ReceiveDelivery {...pageProps} order={null} onClose={() => { setReceiving(false); focusSearch(); }}
+                                     onSaved={() => { setReceiving(false); notify('✓ Delivery received. Stock is updated.'); focusSearch(); }} />}
       {dialog?.kind === 'receipt' && <ReceiptDialog {...props} receipt={dialog.data} phone={cart.customer?.phone ?? null} onClose={() => { setDialog(null); resetSale(); }} />}
       {dialog?.kind === 'close_shift' && (
         <CloseShift {...props} session={session} onCancel={() => setDialog(null)}
@@ -706,6 +739,39 @@ function DemandDialog(props: { backend: AppProps['backend']; line: CartLine; ses
         {err && <div className="form-error">{err}</div>}
         <div className="row-actions"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button>
           <button type="button" className="btn primary" disabled={busy || !sup} onClick={() => void save()}>{busy ? 'Adding…' : 'Add to demand'}</button></div>
+      </div>
+    </div>
+  );
+}
+
+/** Sell to a shop we supply: pick the shop; the bill switches to wholesale prices and its khata. */
+function ShopPicker(props: { backend: AppProps['backend']; onPick: (c: CustomerHit) => void; onClose: () => void }) {
+  const [shops, setShops] = useState<Array<CustomerHit & { balance: number }> | null>(null);
+  const [q, setQ] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { props.backend.shops().then((s) => setShops(s ?? [])).catch((e) => setErr(errorText(e))); }, []);
+  const list = (shops ?? []).filter((s) => !q.trim() || `${s.name} ${s.phone ?? ''} ${s.account_number}`.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" onKeyDown={(e) => { if (e.key === 'Escape') props.onClose(); }}>
+      <div className="card shop-picker">
+        <h2>Sell to a shop</h2>
+        <p className="muted">Prices start at the wholesale (trade) price. You can change a price on the line; the goods go on the shop’s khata.</p>
+        {shops && shops.length === 0 ? <p className="muted">No shops yet. The owner adds them in Office → Suppliers → Shops we supply.</p> : <>
+          <input autoFocus className="shop-search" placeholder="Search shop name or mobile" value={q} onChange={(e) => setQ(e.target.value)}
+                 onKeyDown={(e) => { if (e.key === 'Enter' && list[0]) props.onPick(list[0]); }} />
+          <ul className="shop-list">
+            {shops === null && <li className="muted">Loading…</li>}
+            {shops !== null && list.length === 0 && <li className="muted">No shop matches “{q}”.</li>}
+            {list.map((s) => (
+              <li key={s.customer_id}><button type="button" onClick={() => props.onPick(s)}>
+                <span><strong>{s.name}</strong><small>{[s.account_number, s.phone].filter(Boolean).join(' · ')}</small></span>
+                <span className={Number(s.balance) > 0 ? 'owes' : 'muted'}>{Number(s.balance) > 0 ? `Owes ${rsShort(Number(s.balance))}` : 'Nothing due'}</span>
+              </button></li>
+            ))}
+          </ul>
+        </>}
+        {err && <div className="form-error">{err}</div>}
+        <div className="row-actions"><button type="button" className="btn ghost" onClick={props.onClose}>Cancel</button></div>
       </div>
     </div>
   );

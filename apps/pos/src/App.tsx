@@ -198,7 +198,7 @@ export function App() {
     return <OpenShift {...props} session={session} onOpened={reload} onSignOut={() => void signOut()}
                       onBack={session.staff.kind === 'owner' || perms ? () => setMode('office') : undefined} />;
   }
-  return <Pos {...props} session={session} onSignOut={() => void signOut()} onToggleLang={toggleLang}
+  return <Pos {...props} session={session} perms={perms} onSignOut={() => void signOut()} onToggleLang={toggleLang}
               onBackOffice={session.staff.kind === 'owner' || perms ? () => setMode('office') : undefined} />;
   })();
   return <>{screen}{serverMode && <LicenceBar />}<WindowControls /></>;

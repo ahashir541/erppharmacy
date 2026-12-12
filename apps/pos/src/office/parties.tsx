@@ -32,7 +32,9 @@ export function Customers(props: PageProps) {
     { label: 'Credit limit', value: (r) => money(r.credit_limit), num: true, csv: (r) => (r.credit_limit ?? 0) / 100 },
     { label: 'Udhaar', value: (r) => (r.udhaar_blocked ? <span className="pill bad">Blocked</span> : r.status === 'over_limit' ? <span className="pill bad">Over limit</span> : <span className="pill good">Allowed</span>), csv: (r) => r.status },
     { label: 'Owes', value: (r) => <strong className={r.balance > 0 ? 'warn-text' : ''}>{money(r.balance)}</strong>, num: true, csv: (r) => r.balance / 100 },
-    { label: '', value: (r) => <span onClick={(e) => e.stopPropagation()}><DeleteButton what={r.name} small run={() => props.db.ownerCall('archive_customer', r.customer_id)} onDone={reload} /></span>, csv: () => null },
+    { label: '', value: (r) => <span onClick={(e) => e.stopPropagation()}><DeleteButton what={r.name} small run={() => props.db.ownerCall('archive_customer', r.customer_id)} onDone={reload} onOpen={() => setOpen(r)}
+      blocked={r.balance > 0 ? `${r.name} still owes ${money(r.balance)} on udhaar. A customer with money on the account cannot be deleted, so the udhaar is never lost. Open the account, press “Receive payment”, then delete.`
+        : r.balance < 0 ? `${r.name} has ${money(-r.balance)} paid in advance. Use that amount on a bill first, then delete.` : null} /></span>, csv: () => null },
   ];
   return (
     <>
@@ -271,18 +273,29 @@ function NewSupplier(props: PageProps & { row?: SupplierRow; onClose: () => void
 }
 
 /** Delete with a second click to confirm; the server refuses when money is still owed. */
-export function DeleteButton(props: { what: string; small?: boolean; run: () => Promise<unknown>; onDone: () => void }) {
+/** Delete with a confirm step. When it cannot be deleted (money still on the account), a clear box
+ *  says why and how to fix it, instead of small red text next to the button. */
+export function DeleteButton(props: { what: string; small?: boolean; run: () => Promise<unknown>; onDone: () => void; blocked?: string | null; onOpen?: () => void }) {
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const go = async () => { setBusy(true); setErr(null); try { await props.run(); props.onDone(); } catch (e) { setErr(errorText(e)); setAsk(false); } finally { setBusy(false); } };
+  const why = err ?? null;
   return (
     <span className="row-actions">
-      {err && <span className="bad-text small">{err}</span>}
       {ask ? <><span className="small">Delete {props.what}?</span>
         <button type="button" className="btn small-btn danger" disabled={busy} onClick={() => void go()}>{busy ? 'Deleting…' : 'Yes, delete'}</button>
         <button type="button" className="btn small-btn ghost" onClick={() => setAsk(false)}>No</button></>
-        : <button type="button" className={`btn ${props.small ? 'small-btn ' : ''}ghost bad-text`} onClick={() => setAsk(true)}>Delete</button>}
+        : <button type="button" className={`btn ${props.small ? 'small-btn ' : ''}ghost bad-text`} onClick={() => (props.blocked ? setErr(props.blocked) : setAsk(true))}>Delete</button>}
+      {why && (
+        <Modal title={`${props.what} cannot be deleted yet`} onClose={() => setErr(null)}>
+          <p>{why}</p>
+          <div className="row-actions">
+            <button type="button" className="btn ghost" onClick={() => setErr(null)}>OK</button>
+            {props.onOpen && <button type="button" className="btn primary" autoFocus onClick={() => { setErr(null); props.onOpen!(); }}>Open account</button>}
+          </div>
+        </Modal>
+      )}
     </span>
   );
 }

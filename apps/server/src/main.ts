@@ -129,6 +129,8 @@ async function main() {
     if (route === 'client-error') {
       const b = body as { kind?: string; message?: string; stack?: string; page?: string };
       log(`Screen error (${String(b.kind ?? '').slice(0, 20)}) on ${clientAddress(req)} ${String(b.page ?? '').slice(0, 80)}: ${String(b.message ?? '').slice(0, 500)} | ${String(b.stack ?? '').replace(/\s+/g, ' ').slice(0, 1200)}`);
+      licence.report({ kind: `screen ${String(b.kind ?? '').slice(0, 20)}`, message: String(b.message ?? '').slice(0, 500), stack: String(b.stack ?? '').slice(0, 1500),
+        page: String(b.page ?? '').slice(0, 80), from: clientAddress(req) });
       return send(res, 200, { ok: true });
     }
 
@@ -290,11 +292,19 @@ async function main() {
     const url = req.url ?? '/';
     if (!url.startsWith('/api/')) { serveStatic(cfg.public, req, res); return; }
     const route = url.slice(5).split('?')[0]!;
-    api(req, res, route).catch((err) => {
+    const started = Date.now();
+    api(req, res, route).then(() => {
+      // A screen that waits this long feels stuck at the counter: tell HQ so it gets fixed.
+      const ms = Date.now() - started;
+      if (ms > 8000 && route !== 'backups' && !route.startsWith('backup') && !route.startsWith('restore') && !route.startsWith('import')) {
+        licence.report({ kind: 'slow', message: `${route} took ${(ms / 1000).toFixed(1)} s`, from: clientAddress(req) });
+      }
+    }, (err) => {
       if (err instanceof ApiError) {
         send(res, err.status, { error: err.message, code: err.code, hint: err.hint, detail: err.detail });
       } else {
         log(`Error on ${route}: ${(err as Error).stack ?? err}`);
+        licence.report({ kind: 'server', message: `${route}: ${String((err as Error).message ?? err).slice(0, 400)}`, stack: String((err as Error).stack ?? '').slice(0, 1500), from: clientAddress(req) });
         send(res, 500, { error: 'Nuskha Local had a problem. Details are in the log file.' });
       }
     });
@@ -305,6 +315,9 @@ async function main() {
   const stop = async () => { log('Stopping…'); server.close(); await db.close().catch(() => {}); process.exit(0); };
   process.on('SIGINT', () => void stop());
   process.on('SIGTERM', () => void stop());
+  // Keep the shop running on an unexpected error; write it down and tell HQ.
+  process.on('uncaughtException', (e) => { log(`Unexpected error: ${e.stack ?? e}`); licence.report({ kind: 'server crash', message: String(e.message ?? e).slice(0, 400), stack: String(e.stack ?? '').slice(0, 1500) }); });
+  process.on('unhandledRejection', (e) => { log(`Unexpected error: ${(e as Error)?.stack ?? e}`); licence.report({ kind: 'server crash', message: String((e as Error)?.message ?? e).slice(0, 400), stack: String((e as Error)?.stack ?? '').slice(0, 1500) }); });
 }
 
 main().catch((err) => {

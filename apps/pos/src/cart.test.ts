@@ -13,7 +13,7 @@ const product = (over: Partial<Product> = {}): Product => ({
   ],
   ...over,
 });
-const batch = (id: string, expiry: string, qty: number, stripPrice = 1900): Batch =>
+const batch = (id: string, expiry: string | null, qty: number, stripPrice = 1900): Batch =>
   ({ batch_id: id, batch_number: id.toUpperCase(), expiry_date: expiry, qty_base: qty, prices: { box: stripPrice * 20, strip: stripPrice, tab: stripPrice / 10 } });
 const line = (over: Partial<CartLine> = {}): CartLine => ({
   key: 'k', product: product(), unitId: 'strip', qty: 3, batches: [batch('b2', '2027-06-01', 200), batch('b1', '2026-12-01', 15)],
@@ -24,6 +24,12 @@ describe('cart', () => {
   it('sells from the batch that expires first, whole strips only', () => {
     // b1 has 15 tablets = 1 whole strip; the other 2 strips come from b2.
     expect(allocate(line()).allocations.map((a) => [a.batchId, a.qty])).toEqual([['b1', 1], ['b2', 2]]);
+  });
+
+  it('sells stock without an expiry (diapers) after dated stock, and never crashes on it', () => {
+    const l = line({ qty: 4, batches: [batch('n2', null, 20), batch('d1', '2027-01-01', 10), batch('n1', null, 20)] });
+    expect(allocate(l).allocations.map((a) => [a.batchId, a.qty])).toEqual([['d1', 1], ['n1', 2], ['n2', 1]]);
+    expect(allocate(line({ qty: 2, batches: [batch('n1', null, 20), batch('n2', null, 20)] })).short).toBe(0);
   });
 
   it('says what the shelf cannot cover', () => {

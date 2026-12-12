@@ -1,8 +1,9 @@
 // Nuskha HQ console: first run creates your admin sign-in (on the HQ computer only), then the
 // screens to run Nuskha as a business: pharmacies, payments, plans and prices, announcements.
 import { useEffect, useRef, useState } from 'react';
-import { errorText, getSignInOptions, googleSignIn, hqStatus, hqToken, saveSignInOptions, setupAdmin, signIn, signOut, type HqStatus, type SignInOptions } from './api.ts';
+import { errorText, getProblems, getSignInOptions, googleSignIn, hqStatus, hqToken, saveSignInOptions, setupAdmin, signIn, signOut, type HqStatus, type SignInOptions } from './api.ts';
 import { Announcements, Overview, Payments, Pharmacies, Plans, Updates } from './pages.tsx';
+import { Problems } from './problems.tsx';
 import { hideSplash } from '../../pos/src/splash.ts';
 import { NavIcon } from '../../pos/src/office/icons.tsx';
 import { SizeControl } from '../../pos/src/office/SizeControl.tsx';
@@ -10,6 +11,7 @@ import { SizeControl } from '../../pos/src/office/SizeControl.tsx';
 const NAV = [
   { key: 'overview', label: 'Overview', icon: 'dashboard' },
   { key: 'pharmacies', label: 'Pharmacies', icon: 'store' },
+  { key: 'problems', label: 'Problems', icon: 'problems' },
   { key: 'payments', label: 'Payments', icon: 'expenses' },
   { key: 'plans', label: 'Plans & prices', icon: 'invoices' },
   { key: 'announcements', label: 'Announcements', icon: 'megaphone' },
@@ -43,6 +45,16 @@ export function App() {
     return () => { window.removeEventListener('hq-toast', on); window.clearTimeout(t); };
   }, []);
 
+  // Open problems at the pharmacies: a red count on the menu, checked every minute.
+  const [problems, setProblems] = useState(0);
+  useEffect(() => {
+    if (!signedIn) return;
+    const load = () => getProblems().then((r) => setProblems(r.open)).catch(() => {});
+    load();
+    const t = window.setInterval(load, 60_000);
+    return () => window.clearInterval(t);
+  }, [signedIn]);
+
   if (error) return <div className="boot"><div className="boot-card error">{error}</div></div>;
   if (!status) return <div className="boot"><div className="boot-card"><div className="spinner" /></div></div>;
   if (!status.has_admin) return <CreateAdmin status={status} onDone={() => setStatus({ ...status, has_admin: true })} />;
@@ -58,6 +70,7 @@ export function App() {
             {NAV.map((n) => (
               <button key={n.key} type="button" className={`nav-item${page === n.key ? ' on' : ''}`} onClick={() => go(n.key)}>
                 <span className="nav-icon" aria-hidden><NavIcon name={n.icon} /></span><span className="nav-label">{n.label}</span>
+                {n.key === 'problems' && problems > 0 && <span className="nav-badge" aria-label={`${problems} open`}>{problems}</span>}
               </button>
             ))}
           </div>
@@ -78,6 +91,7 @@ export function App() {
         {toast && <div className="hq-toast" role="status" aria-live="polite">✓ {toast}</div>}
         <main className="office-content">
           {page === 'overview' && <Overview go={go} />}
+          {page === 'problems' && <Problems onCount={setProblems} />}
           {page === 'pharmacies' && <Pharmacies openId={open} onOpen={(id) => setOpen(id)} />}
           {page === 'payments' && <Payments go={go} />}
           {page === 'plans' && <Plans />}

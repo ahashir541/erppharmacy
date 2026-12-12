@@ -53,7 +53,14 @@ interface HeldCart { lines: Array<{ product: Product; unitId: string; qty: numbe
 
 export function Pos(props: AppProps & { session: Session; onSignOut: () => void; onToggleLang: () => void; onBackOffice?: (() => void) | undefined; perms?: string[] | null }) {
   const { t, ctx, backend, session, lang } = props;
-  const [cart, setCart] = useState<CartState>(emptyCart);
+  // The open bill survives a screen error or a reload (same window, same person).
+  const cartKey = `nuskha.cart.${props.session.staff.id || 'owner'}`;
+  const [cart, setCart] = useState<CartState>(() => {
+    try { const c = JSON.parse(sessionStorage.getItem(cartKey) ?? 'null') as CartState | null; return c && Array.isArray(c.lines) ? { ...emptyCart(), ...c } : emptyCart(); } catch { return emptyCart(); }
+  });
+  useEffect(() => {
+    try { if (cart.lines.length || cart.customer) sessionStorage.setItem(cartKey, JSON.stringify(cart)); else sessionStorage.removeItem(cartKey); } catch { /* storage full */ }
+  }, [cart, cartKey]);
   const [selected, setSelected] = useState(0);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Product[]>([]);
@@ -513,7 +520,7 @@ export function Pos(props: AppProps & { session: Session; onSignOut: () => void;
               const first = r.allocations[0];
               const name = lang === 'ur' && l.product.name_ur ? l.product.name_ur : l.product.name;
               const qtyRef = (el: HTMLInputElement | null) => { if (el) rowInputs.current.set(`${l.key}:qty`, el); };
-              const sub = [l.product.generic, first && `Batch ${first.batchNumber}`].filter(Boolean).join(' · ');
+              const sub = [l.product.generic, first?.batchNumber && `Batch ${first.batchNumber}`].filter(Boolean).join(' · ');
               return (
                 <div key={l.key} className={`cart-row${i === selected ? ' selected' : ''}${r.short > 0 ? ' short' : ''}${flashKey === l.key ? ' flash' : ''}`}
                      onAnimationEnd={() => setFlashKey(null)} onClick={() => setSelected(i)}>

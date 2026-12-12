@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Receipt } from '../backend/types.ts';
 import { receiptData } from '../screens/Dialogs.tsx';
 import { ReceiptView } from '../screens/ReceiptView.tsx';
@@ -331,9 +331,18 @@ function TopTable(props: { items: Dash['top_products']; go: (k: string) => void 
 }
 
 export function Dashboard(props: PageProps) {
-  const { data, error } = useLoad(() => props.db.ownerCall<Dash>('owner_dashboard'), []);
+  // The last dashboard shows at once (kept for this window only) while the fresh one loads.
+  const cacheKey = `nuskha.dash.${props.branchId}`;
+  const [cached] = useState(() => { try { return JSON.parse(sessionStorage.getItem(cacheKey) ?? 'null') as { dash: Dash; trend: Trend | null } | null; } catch { return null; } });
+  const fresh = useLoad(() => props.db.ownerCall<Dash>('owner_dashboard'), []);
   // The week's bars load at the same time as the rest, not after it.
-  const trend = useLoad(() => props.db.office<Trend>('sales_trend', props.today), []);
+  const trendLoad = useLoad(() => props.db.office<Trend>('sales_trend', props.today), []);
+  useEffect(() => {
+    if (fresh.data) try { sessionStorage.setItem(cacheKey, JSON.stringify({ dash: fresh.data, trend: trendLoad.data ?? null })); } catch { /* full */ }
+  }, [fresh.data, trendLoad.data, cacheKey]);
+  const data = fresh.data ?? (cached?.dash.date === props.today ? cached.dash : null);
+  const trend = { data: trendLoad.data ?? (data === cached?.dash ? cached?.trend ?? null : null) };
+  const error = data ? null : fresh.error;
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <div className="dash-grid" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="kpi"><span className="skeleton skel-cell" style={{ width: '40%' }} /><span className="skeleton skel-big" /></div>)}</div>;
   const p = data.periods;

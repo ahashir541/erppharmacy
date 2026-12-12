@@ -141,21 +141,28 @@ function AddMedicine(props: PageProps & { onClose: () => void; onSaved: () => vo
 interface EditData { id: string; brand_name: string; strength: string | null; rack_location: string | null; reorder_level: number | null;
   rx_required: boolean; is_controlled: boolean; stock: number; base_unit: string | null; base_code?: string | null; generic?: string | null; company?: string | null;
   cost?: number | null; units: Array<{ id: string; name: string; code?: string; factor: number; price: number | null }> }
+const PACK_NAMES = ['pack', 'box', 'strip', 'dozen', 'packet', 'bundle'];
+/** Current pack sizes of a product: the first bigger unit is the pack, the next one the carton. */
+function packOf(d: EditData) {
+  const big = d.units.filter((u) => u.factor > 1 && u.code !== 'half_pack').sort((a, b) => a.factor - b.factor);
+  const pack = big[0], carton = big[1];
+  return { packUnit: pack ? (PACK_NAMES.includes(pack.code ?? '') ? pack.code! : 'pack') : 'pack', packFactor: pack ? String(pack.factor) : '',
+           half: d.units.some((u) => u.code === 'half_pack'), carton: pack && carton && carton.factor % pack.factor === 0 ? String(carton.factor / pack.factor) : '' };
+}
 const SOLD_AS = ['piece', 'pack', 'unit', 'bottle', 'tube', 'box', 'carton', 'dozen', 'kg', 'tablet', 'capsule', 'strip', 'sachet'];
 
 /** Fix a product entered wrong: name, rack, prices, the stock on the shelf, or delete it. */
 function EditProduct(props: PageProps & { product: ProductRow; onClose: () => void; onSaved: () => void }) {
   const { data: d, error: loadError } = useLoad(() => props.db.office<EditData>('product_edit', props.product.id, props.branchId), []);
   const [f, setF] = useState<null | { name: string; strength: string; rack: string; reorder: string; rx: boolean; controlled: boolean; stock: string; reason: string; prices: Record<string, string>;
-    generic: string; company: string; base: string; packUnit: string; packFactor: string; cost: string }>(null);
+    generic: string; company: string; base: string; packUnit: string; packFactor: string; half: boolean; carton: string; convert: boolean; cost: string }>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   if (d && !f) {
     setF({ name: d.brand_name, strength: d.strength ?? '', rack: d.rack_location ?? '', reorder: d.reorder_level == null ? '' : String(d.reorder_level),
            rx: d.rx_required, controlled: d.is_controlled, stock: String(d.stock), reason: '',
            prices: Object.fromEntries(d.units.map((u) => [u.id, u.price == null ? '' : String(u.price / 100)])),
            generic: d.generic ?? '', company: d.company ?? '', base: d.base_code ?? (d.base_unit ?? 'piece').toLowerCase(),
-           packUnit: (() => { const b = d.units.filter((u) => u.factor > 1).pop(); return b?.code ?? (b?.name.toLowerCase() ?? ''); })(),
-           packFactor: String(d.units.filter((u) => u.factor > 1).pop()?.factor ?? ''), cost: d.cost == null ? '' : String(d.cost / 100) });
+           ...packOf(d), convert: false, cost: d.cost == null ? '' : String(d.cost / 100) });
   }
   const set = (k: string, v: unknown) => setF((x) => (x ? { ...x, [k]: v } : x));
   const { busy, error, submit } = useSubmit(async () => {
@@ -164,10 +171,8 @@ function EditProduct(props: PageProps & { product: ProductRow; onClose: () => vo
     await props.db.ownerCall('update_product', d.id, {
       brand_name: f.name.trim(), strength: f.strength.trim() || null, rack_location: f.rack.trim() || null,
       reorder_level: f.reorder.trim() === '' ? null : Number(f.reorder), rx_required: f.rx || f.controlled, is_controlled: f.controlled }, null);
-    const big = d.units.filter((u) => u.factor > 1).pop();
     const details: Record<string, unknown> = { generic: f.generic, company: f.company };
     if (f.base !== (d.base_code ?? '')) details.base_unit = f.base;
-    if ((f.packUnit || '') !== (big?.code ?? '') || Number(f.packFactor || 0) !== (big?.factor ?? 0)) { details.pack_unit = f.packUnit; details.pack_factor = f.packFactor; }
     const cost = f.cost.trim() === '' ? null : toPaisa(f.cost);
     if (cost != null && cost !== d.cost) details.cost = cost;
     await props.db.ownerCall('edit_product_details', d.id, details, null);
@@ -179,7 +184,17 @@ function EditProduct(props: PageProps & { product: ProductRow; onClose: () => vo
     const stock = Number(f.stock);
     if (!Number.isInteger(stock) || stock < 0) throw new Error('Stock must be a whole number, 0 or more');
     if (stock !== Number(d.stock)) await props.db.ownerCall('set_product_stock', props.branchId, d.id, stock, f.reason.trim() || 'Corrected in Products', null);
+    // Pack sizes last: a conversion turns the prices and stock saved above (per whole pack) into pieces.
+    const n = Number(f.packFactor || 0), m = Number(f.carton || 0), was = packOf(d);
+    if (f.packFactor && (!Number.isInteger(n) || n < 2)) throw new Error('Pieces in one pack must be 2 or more (leave it blank if it is not sold in packs)');
+    if (f.half && n % 2 !== 0) throw new Error('A half pack needs an even number of pieces in the pack');
+    if (f.convert || n !== Number(was.packFactor || 0) || (n > 1 && (f.half !== was.half || m !== Number(was.carton || 0) || f.packUnit !== was.packUnit))) {
+      await props.db.ownerCall('set_pack_sizes', d.id, { per_pack: n > 1 ? n : null, pack_name: f.packUnit || 'pack', half: n > 1 && f.half,
+        per_carton: n > 1 && m > 1 ? m : null, stock_in_packs: f.convert }, null);
+    }
   }, props.onSaved);
+  const n = Number(f?.packFactor || 0);
+  const single = !!d && d.units.length === 1;
   const del = useSubmit(() => props.db.ownerCall('remove_product', props.product.id, 'Deleted in Products', null), props.onSaved);
   return (
     <Modal title={`Edit · ${props.product.brand_name}`} onClose={props.onClose} wide>
@@ -192,9 +207,28 @@ function EditProduct(props: PageProps & { product: ProductRow; onClose: () => vo
           <label className="field"><span>{isStore() ? 'Brand / company' : 'Company'}</span><input value={f.company} onChange={(e) => set('company', e.target.value)} /></label>
           <label className="field"><span>Sold as (one item)</span>
             <select value={f.base} onChange={(e) => set('base', e.target.value)}>{[...new Set([f.base, ...SOLD_AS])].map((u) => <option key={u} value={u}>{u}</option>)}</select></label>
-          <label className="field"><span>Comes in (big pack)</span>
-            <select value={f.packUnit} onChange={(e) => set('packUnit', e.target.value)}>{[['', '— none —'], ['carton', 'carton'], ['box', 'box'], ['strip', 'strip'], ['dozen', 'dozen'], ['pack', 'pack']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          {f.packUnit && <label className="field"><span>{f.base}s in one {f.packUnit}</span><input inputMode="numeric" value={f.packFactor} onChange={(e) => set('packFactor', e.target.value.replace(/[^0-9]/g, ''))} placeholder="e.g. 24" /></label>}
+          <fieldset className="pack-sizes span-2">
+            <legend>Pack sizes <span className="muted small">· sell loose, half pack, pack or carton</span></legend>
+            <label className="field"><span>{f.base}s in one</span>
+              <span className="pack-pair">
+                <input inputMode="numeric" value={f.packFactor} aria-label={`${f.base}s in one pack`} placeholder="blank = not sold in packs"
+                  onChange={(e) => { const v = e.target.value.replace(/[^0-9]/g, ''); setF((x) => (x ? { ...x, packFactor: v, half: x.half && Number(v) % 2 === 0, convert: Number(v) > 1 && x.convert } : x)); }} />
+                <select value={f.packUnit || 'pack'} aria-label="Pack name" onChange={(e) => set('packUnit', e.target.value)}>{PACK_NAMES.map((u) => <option key={u} value={u}>{u}</option>)}</select>
+              </span></label>
+            <label className="field"><span>{f.packUnit || 'pack'}s in one carton (optional)</span>
+              <input inputMode="numeric" value={f.carton} disabled={n < 2} onChange={(e) => set('carton', e.target.value.replace(/[^0-9]/g, ''))} placeholder="e.g. 6" /></label>
+            <label className={`check${n < 2 || n % 2 ? ' muted' : ''}`}><input type="checkbox" checked={f.half} disabled={n < 2 || n % 2 !== 0} onChange={(e) => set('half', e.target.checked)} />
+              Also sell a half {f.packUnit || 'pack'}{n >= 2 && n % 2 === 0 ? ` (${n / 2} ${f.base}s)` : n >= 2 ? ' (needs an even number)' : ''}</label>
+            {single && n > 1 && (
+              <div className="pack-convert">
+                <span className="small">The stock ({f.stock || 0}) and the selling price below are for:</span>
+                <label className="check"><input type="radio" name="convert" checked={!f.convert} onChange={() => set('convert', false)} /> one {f.base} <span className="muted small">— keep as they are</span></label>
+                <label className="check"><input type="radio" name="convert" checked={f.convert} onChange={() => set('convert', true)} /> one whole {f.packUnit || 'pack'}
+                  <span className="muted small">— change to {f.base}s: {f.stock || 0} {f.packUnit || 'pack'}s → {Number(f.stock || 0) * n} {f.base}s</span></label>
+              </div>
+            )}
+            {n > 1 && <p className="muted small">At the counter: {[`${f.base} (1)`, f.half && n % 2 === 0 ? `half ${f.packUnit || 'pack'} (${n / 2})` : '', `${f.packUnit || 'pack'} (${n})`, Number(f.carton) > 1 ? `carton (${n * Number(f.carton)})` : ''].filter(Boolean).join(' · ')}. Stock is counted in {f.base}s. New pack prices are filled in from the {f.base} price; change them here after saving.</p>}
+          </fieldset>
           <label className="field"><span>Purchase price of one {f.base} (Rs)</span><input inputMode="decimal" value={f.cost} onChange={(e) => set('cost', e.target.value)} /></label>
           {d!.units.map((u) => (
             <label key={u.id} className="field"><span>Selling price of one {u.name}{u.factor > 1 ? ` (${u.factor})` : ''} (Rs)</span>

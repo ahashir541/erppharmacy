@@ -57,8 +57,8 @@ export interface Product {
 
 export interface Batch {
   batch_id: string;
-  batch_number: string;
-  expiry_date: string;
+  batch_number: string | null;
+  expiry_date: string | null;
   qty_base: number;
   prices: Record<string, number | null>;
 }

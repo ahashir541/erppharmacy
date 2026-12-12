@@ -16,8 +16,8 @@ export interface CartLine {
 
 export interface Allocation {
   batchId: string;
-  batchNumber: string;
-  expiry: string;
+  batchNumber: string | null;
+  expiry: string | null;
   qty: number;                    // in the line's unit
   unitPrice: number;
 }
@@ -35,6 +35,13 @@ export const emptyCart = (): CartState => ({ lines: [], billDiscount: 0, custome
 
 export const unitOf = (line: CartLine): Unit => line.product.units.find((u) => u.product_unit_id === line.unitId) ?? line.product.units[0]!;
 
+/** First expiry first; stock without an expiry (diapers, soap ...) after dated stock. Never throws on missing values. */
+export const byExpiry = (a: Batch, z: Batch) => {
+  const x = a.expiry_date ?? '', y = z.expiry_date ?? '';
+  if (x !== y) return !x ? 1 : !y ? -1 : x < y ? -1 : 1;
+  return String(a.batch_id ?? '') < String(z.batch_id ?? '') ? -1 : String(a.batch_id ?? '') > String(z.batch_id ?? '') ? 1 : 0;
+};
+
 /**
  * Which batches the line is sold from: first expiry first, in whole units of the chosen pack
  * (a strip is never split across two batches). `short` is what the shelf cannot cover.
@@ -43,7 +50,7 @@ export function allocate(line: CartLine): { allocations: Allocation[]; short: nu
   const unit = unitOf(line);
   let left = line.qty;
   const allocations: Allocation[] = [];
-  for (const b of [...line.batches].sort((a, z) => a.expiry_date.localeCompare(z.expiry_date) || a.batch_id.localeCompare(z.batch_id))) {
+  for (const b of [...line.batches].sort(byExpiry)) {
     if (left <= 0) break;
     const whole = Math.floor(b.qty_base / unit.factor);
     const take = Math.min(left, whole);

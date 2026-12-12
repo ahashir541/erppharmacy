@@ -2,6 +2,7 @@ import type { Lang } from '@medflow/core';
 import { hideSplash, setSplashName, SplashHold } from './splash.ts';
 import { WindowControls } from './winframe.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ScreenGuard } from './screens/ScreenGuard.tsx';
 import { cloudEnabled, CloudBackend, openCloudCounter, ownerContext, ownerReady } from './backend/cloud.ts';
 import type { PosBackend, PosContext, Staff } from './backend/types.ts';
 import { tr } from './i18n.ts';
@@ -201,5 +202,5 @@ export function App() {
   return <Pos {...props} session={session} perms={perms} onSignOut={() => void signOut()} onToggleLang={toggleLang}
               onBackOffice={session.staff.kind === 'owner' || perms ? () => setMode('office') : undefined} />;
   })();
-  return <>{screen}{serverMode && <LicenceBar />}<WindowControls /></>;
+  return <><ScreenGuard>{screen}</ScreenGuard>{serverMode && <LicenceBar />}<WindowControls /></>;
 }

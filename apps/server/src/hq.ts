@@ -4,6 +4,7 @@
 // Start: node medflow-hq.mjs   options: --data <folder> --port <n> (default 5299)
 // The signing key is created on first start in <install>/hq-keys; keep that folder private and
 // backed up: a new key means every pharmacy needs an update before its licence can renew.
+import { sendMail, type MailAccount } from './mail.ts';
 import type { PGlite } from '@electric-sql/pglite';
 import { exportPublicKey, signClaims } from '@medflow/core';
 import { createHash, createPublicKey, randomBytes, randomUUID, scryptSync, timingSafeEqual, verify as verifySignature } from 'node:crypto';
@@ -114,6 +115,35 @@ async function main() {
   const db = await openDatabase(cfg.data, cfg.sql, log);
   await db.exec(`create table if not exists medflow_local.hq_passwords (admin_id uuid primary key, email text not null unique, hash text not null)`);
   await db.exec(`create table if not exists medflow_local.hq_settings (key text primary key, value text not null)`);
+  // Problems from the pharmacies' Nuskha (screen errors, server errors, slow screens). One row per
+  // pharmacy and message; repeats only count up.
+  await db.exec(`create table if not exists medflow_local.hq_problems (
+    id bigserial primary key, tenant_id uuid not null, pharmacy text, version text, machine text, kind text not null, message text not null,
+    stack text, page text, count int not null default 1, first_seen timestamptz not null default now(), last_seen timestamptz not null default now(),
+    status text not null default 'open', emailed_at timestamptz, email_error text)`);
+  await db.exec('create index if not exists hq_problems_open on medflow_local.hq_problems (tenant_id, kind, message) where status = \'open\'');
+  // The Gmail account that sends the alerts: kept with the HQ keys (not in the database or its backups).
+  const mailFile = path.join(cfg.keys, 'mail.json');
+  const mailAccount = (): (MailAccount & { to: string }) | null => {
+    try { const j = JSON.parse(fs.readFileSync(mailFile, 'utf8')) as MailAccount & { to: string }; return j.user && j.password && j.to ? j : null; } catch { return null; }
+  };
+  const sentTimes: number[] = [];
+  const alert = async (id: string, subject: string, text: string) => {
+    const acc = mailAccount();
+    if (!acc) return;
+    const hour = Date.now() - 3600_000;
+    while (sentTimes.length && sentTimes[0]! < hour) sentTimes.shift();
+    if (sentTimes.length >= 20) return;   // a storm of errors: at most 20 emails an hour (all are still listed in HQ)
+    sentTimes.push(Date.now());
+    try {
+      await sendMail(acc, acc.to, subject, text);
+      await db.query('update medflow_local.hq_problems set emailed_at = now(), email_error = null where id = $1', [id]);
+    } catch (e) {
+      log(`Alert email failed: ${(e as Error).message}`);
+      await db.query('update medflow_local.hq_problems set email_error = $2 where id = $1', [id, (e as Error).message.slice(0, 300)]);
+    }
+  };
+  const reportsFrom = new Map<string, { n: number; until: number }>();
   const getSetting = async (k: string) => (await db.query<{ value: string }>('select value from medflow_local.hq_settings where key = $1', [k])).rows[0]?.value ?? null;
   const putSetting = async (k: string, v: string | null) => {
     if (v === null) await db.query('delete from medflow_local.hq_settings where key = $1', [k]);
@@ -212,6 +242,29 @@ async function main() {
       }
       return send(res, 200, { token });
     }
+    if (route === 'report') {
+      const tid = (await db.query<{ t: string | null }>('select app.licence_key_tenant($1) t', [String(body.key ?? '')])).rows[0]?.t;
+      if (!tid) throw new ApiError('A valid licence key is required', 403);
+      const lim = reportsFrom.get(tid);
+      if (lim && lim.until > Date.now() && lim.n >= 60) return send(res, 200, { ok: true, limited: true });
+      reportsFrom.set(tid, lim && lim.until > Date.now() ? { n: lim.n + 1, until: lim.until } : { n: 1, until: Date.now() + 3600_000 });
+      const t = (v: unknown, n: number) => String(v ?? '').slice(0, n);
+      const kind = t(body.kind, 40) || 'error', message = t(body.message, 500) || '(no message)';
+      const name = (await db.query<{ name: string }>('select name from tenants where id = $1', [tid])).rows[0]?.name ?? t(body.pharmacy, 120);
+      const hit = (await db.query<{ id: string }>(`update medflow_local.hq_problems set count = count + 1, last_seen = now(), version = $4, machine = $5
+        where tenant_id = $1 and kind = $2 and message = $3 and status = 'open' returning id::text`, [tid, kind, message, t(body.version, 20), t(body.machine, 80)])).rows[0];
+      if (hit) return send(res, 200, { ok: true });
+      const id = (await db.query<{ id: string }>(`insert into medflow_local.hq_problems (tenant_id, pharmacy, version, machine, kind, message, stack, page)
+        values ($1, $2, $3, $4, $5, $6, $7, $8) returning id::text`, [tid, name, t(body.version, 20), t(body.machine, 80), kind, message, t(body.stack, 1500), t(body.page, 80)])).rows[0]!.id;
+      log(`Problem at ${name} (${kind}): ${message}`);
+      void alert(id, `Nuskha problem at ${name}: ${message.slice(0, 80)}`, [
+        `A problem happened in Nuskha at ${name}. Please fix it.`, '',
+        `What: ${kind}`, `Message: ${message}`, `Nuskha version: ${t(body.version, 20)}`, `Computer: ${t(body.machine, 80)}${body.from ? ` (${t(body.from, 60)})` : ''}`,
+        `Screen: ${t(body.page, 80) || '—'}`, `Time: ${new Date().toLocaleString('en-GB', { timeZone: 'Asia/Karachi' })} (Pakistan)`, '',
+        'Details:', t(body.stack, 1500) || '—', '', 'See all problems in Nuskha HQ → Problems.',
+      ].join('\n'));
+      return send(res, 200, { ok: true });
+    }
     if (route === 'payment') {
       const id = await asService(db, (tx) => callFunction(tx, 'hq_submit_payment',
         [String(body.key ?? ''), body.invoice ?? null, String(body.method ?? 'other'), Number(body.amount ?? 0), String(body.reference ?? '')], false));
@@ -306,6 +359,32 @@ async function main() {
       }
       return send(res, 200, { email: me.email, google_client_id: await getSetting('google_client_id'), security_contact: await getSetting('security_contact'),
         password_only_this_pc: (await getSetting('password_only_this_pc')) === 'true', this_pc: isLocal(req) });
+    }
+    if (route === 'admin/problems') {
+      const id = String(body.id ?? '');
+      if (body.action === 'fixed' && /^\d+$/.test(id)) await db.query(`update medflow_local.hq_problems set status = 'fixed' where id = $1`, [id]);
+      if (body.action === 'fixed_all') await db.query(`update medflow_local.hq_problems set status = 'fixed' where status = 'open'`);
+      const rows = (await db.query(`select id::text, tenant_id, pharmacy, version, machine, kind, message, stack, page, count, first_seen, last_seen, status, emailed_at, email_error
+        from medflow_local.hq_problems where status = 'open' or last_seen > now() - interval '30 days' order by status = 'open' desc, last_seen desc limit 300`)).rows;
+      return send(res, 200, { rows, open: rows.filter((r) => (r as { status: string }).status === 'open').length });
+    }
+    if (route === 'admin/alerts') {
+      const cur = mailAccount();
+      if (body.save === true) {
+        if (!isLocal(req)) throw new ApiError('Change email alerts on the HQ computer itself.', 403);
+        const to = String(body.to ?? '').trim().toLowerCase(), user = String(body.user ?? '').trim().toLowerCase();
+        const pw = String(body.password ?? '').replace(/\s+/g, '') || cur?.password || '';
+        if (!to && !user) { fs.rmSync(mailFile, { force: true }); log('HQ email alerts turned off'); return send(res, 200, { on: false }); }
+        if (!/^\S+@\S+\.\S+$/.test(to)) throw new ApiError('Enter the email that should get the alerts.');
+        if (!/^\S+@gmail\.com$/.test(user)) throw new ApiError('Enter the Gmail address that sends the alerts.');
+        if (!/^[a-z]{16}$/i.test(pw)) throw new ApiError('Enter the 16-letter Gmail app password (Google Account → Security → App passwords).');
+        await sendMail({ user, password: pw }, to, 'Nuskha HQ alerts are on', 'This is a test. From now on, when Nuskha has a problem at any pharmacy, you get an email here.');
+        fs.mkdirSync(cfg.keys, { recursive: true });
+        fs.writeFileSync(mailFile, JSON.stringify({ user, password: pw, to }), { mode: 0o600 });
+        log(`HQ email alerts on: to ${to}`);
+        return send(res, 200, { on: true, to, user });
+      }
+      return send(res, 200, { on: !!cur, to: cur?.to ?? null, user: cur?.user ?? null, this_pc: isLocal(req) });
     }
     if (route === 'admin/call') {
       const fn = String(body.fn ?? '');

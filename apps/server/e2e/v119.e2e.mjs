@@ -34,7 +34,7 @@ try {
   await page.getByRole('button', { name: 'Save supplier' }).click(); await wait(1500);
   // demand from Suppliers -> Demands
   await page.getByRole('tab', { name: 'Demands' }).click(); await wait(800);
-  await page.getByRole('button', { name: '+ Create demand' }).click();
+  await page.getByRole('button', { name: '+ Create demand' }).click(); await page.getByRole('button', { name: /For a supplier/ }).click();
   await page.getByPlaceholder('Type 2 letters of the name').fill('Test'); await wait(1500);
   await page.locator('.results li').first().click(); await page.locator('.modal input[inputmode=numeric], [role=dialog] input[inputmode=numeric]').last().fill('3');
   await page.getByRole('button', { name: 'Add to demand' }).last().click(); await wait(2000);

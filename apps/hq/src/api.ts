@@ -39,6 +39,12 @@ async function req<T>(path: string, body?: unknown, method = 'POST'): Promise<T>
 export interface HqStatus { app: string; version: string; has_admin: boolean; this_pc: boolean; public_key: string;
   google_client_id: string | null; password_from_internet: boolean }
 export interface SignInOptions { email: string; google_client_id: string | null; password_only_this_pc: boolean; this_pc: boolean; security_contact: string | null }
+export interface Problem { id: string; tenant_id: string; pharmacy: string | null; version: string | null; machine: string | null; kind: string; message: string;
+  stack: string | null; page: string | null; count: number; first_seen: string; last_seen: string; status: 'open' | 'fixed'; emailed_at: string | null; email_error: string | null }
+export const getProblems = (action?: 'fixed' | 'fixed_all', id?: string) => req<{ rows: Problem[]; open: number }>('admin/problems', { action, id });
+export interface Alerts { on: boolean; to: string | null; user: string | null; this_pc?: boolean }
+export const getAlerts = () => req<Alerts>('admin/alerts', {});
+export const saveAlerts = (o: { to: string; user: string; password: string }) => req<Alerts>('admin/alerts', { ...o, save: true });
 export const hqStatus = () => req<HqStatus>('status', null, 'GET');
 export const setupAdmin = (name: string, email: string, password: string) => req('admin/setup', { name, email, password });
 export async function signIn(email: string, password: string) { setToken((await req<{ token: string }>('admin/login', { email, password })).token); }

@@ -992,5 +992,25 @@ export const SIGNATURES: Record<string, string[]> = {
   ],
   "shop_bill_periods": [
     "p_account"
-  ]
+  ],
+  "set_pack_sizes": [
+    "p_product",
+    "p",
+    "p_session"
+  ],
+  "store_demand_save": [
+    "p",
+    "p_session"
+  ],
+  "store_demand_tick": [
+    "p_line",
+    "p_got",
+    "p_session"
+  ],
+  "store_demand_close": [
+    "p_demand",
+    "p_open",
+    "p_session"
+  ],
+  "office_store_demands": []
 };

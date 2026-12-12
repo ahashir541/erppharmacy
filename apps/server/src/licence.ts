@@ -82,6 +82,40 @@ export class Licence {
     setInterval(() => void this.apply().catch(() => {}), 15 * 60_000);
   }
 
+  // ---- Problems (screen errors, server errors) go to Nuskha HQ, which alerts the owner by email ----
+  private problems: Array<Record<string, unknown>> = [];
+  private sentAt = new Map<string, number>();
+  /** Queues a problem for HQ; the same message is sent at most once every 10 minutes. Never throws. */
+  report(p: { kind: string; message: string; stack?: string; page?: string; from?: string }) {
+    try {
+      if (!this.enabled) return;
+      const sig = `${p.kind}|${p.message}`.slice(0, 300);
+      if ((this.sentAt.get(sig) ?? 0) > Date.now() - 10 * 60_000) return;
+      this.sentAt.set(sig, Date.now());
+      if (this.sentAt.size > 500) this.sentAt.clear();
+      this.problems.push({ ...p, at: new Date().toISOString() });
+      if (this.problems.length > 50) this.problems.splice(0, this.problems.length - 50);
+      void this.flushProblems();
+    } catch { /* never break the caller */ }
+  }
+  private flushing = false;
+  private async flushProblems() {
+    if (this.flushing || !this.problems.length) return;
+    this.flushing = true;
+    try {
+      const key = (await this.meta('licence_key')) ?? '';
+      if (!key) return;
+      const ph = await pharmacy(this.db).catch(() => null);
+      while (this.problems.length) {
+        const p = this.problems[0]!;
+        const r = await fetch(`${this.hqUrl}/hq/report`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15_000),
+          body: JSON.stringify({ key, install_id: await this.meta('install_id'), version: this.version, machine: os.hostname(), pharmacy: ph?.name ?? null, ...p }) }).catch(() => null);
+        if (!r) { setTimeout(() => void this.flushProblems(), 5 * 60_000); return; }   // offline: try again later
+        this.problems.shift();
+      }
+    } finally { this.flushing = false; }
+  }
+
   /** Extra facts for HQ's health page (e.g. an update that failed here). */
   extraStats: () => Record<string, unknown> = () => ({});
 

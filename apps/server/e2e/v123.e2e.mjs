@@ -51,9 +51,9 @@ try {
   await page.locator('tr', { hasText: 'Pampers Large' }).getByRole('button', { name: 'Edit' }).click(); await wait(1500);
   const dlg = page.locator('.modal-backdrop');
   await dlg.getByLabel(/s in one pack$/).fill('10');
-  await dlg.locator('label.check', { hasText: 'Also sell a half' }).locator('input').check();
+  await dlg.locator('label.pack-chip', { hasText: 'Half pack too' }).locator('input').check();
   await dlg.locator('.pack-convert label.check').nth(1).locator('input').check();
-  await page.screenshot({ path: path.join(os.tmpdir(), 'v123-1-packs.png') });
+  await dlg.locator('fieldset.pack-sizes').screenshot({ path: path.join(os.tmpdir(), 'v123-1-packs.png') });
   ok('summary shows what the counter offers', /half pack \(5\)/.test(await dlg.innerText()));
   await dlg.getByRole('button', { name: 'Save changes' }).click(); await wait(2500);
   const row = await page.locator('tr', { hasText: 'Pampers Large' }).innerText();

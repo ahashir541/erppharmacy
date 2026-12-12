@@ -195,6 +195,9 @@ function EditProduct(props: PageProps & { product: ProductRow; onClose: () => vo
   }, props.onSaved);
   const n = Number(f?.packFactor || 0);
   const single = !!d && d.units.length === 1;
+  const pk = f?.packUnit || 'pack';
+  const [renaming, setRenaming] = useState(false);
+  const [cartonOpen, setCartonOpen] = useState(false);
   const del = useSubmit(() => props.db.ownerCall('remove_product', props.product.id, 'Deleted in Products', null), props.onSaved);
   return (
     <Modal title={`Edit · ${props.product.brand_name}`} onClose={props.onClose} wide>
@@ -208,26 +211,37 @@ function EditProduct(props: PageProps & { product: ProductRow; onClose: () => vo
           <label className="field"><span>Sold as (one item)</span>
             <select value={f.base} onChange={(e) => set('base', e.target.value)}>{[...new Set([f.base, ...SOLD_AS])].map((u) => <option key={u} value={u}>{u}</option>)}</select></label>
           <fieldset className="pack-sizes span-2">
-            <legend>Pack sizes <span className="muted small">· sell loose, half pack, pack or carton</span></legend>
-            <label className="field"><span>{f.base}s in one</span>
-              <span className="pack-pair">
-                <input inputMode="numeric" value={f.packFactor} aria-label={`${f.base}s in one pack`} placeholder="blank = not sold in packs"
-                  onChange={(e) => { const v = e.target.value.replace(/[^0-9]/g, ''); setF((x) => (x ? { ...x, packFactor: v, half: x.half && Number(v) % 2 === 0, convert: Number(v) > 1 && x.convert } : x)); }} />
-                <select value={f.packUnit || 'pack'} aria-label="Pack name" onChange={(e) => set('packUnit', e.target.value)}>{PACK_NAMES.map((u) => <option key={u} value={u}>{u}</option>)}</select>
-              </span></label>
-            <label className="field"><span>{f.packUnit || 'pack'}s in one carton (optional)</span>
-              <input inputMode="numeric" value={f.carton} disabled={n < 2} onChange={(e) => set('carton', e.target.value.replace(/[^0-9]/g, ''))} placeholder="e.g. 6" /></label>
-            <label className={`check${n < 2 || n % 2 ? ' muted' : ''}`}><input type="checkbox" checked={f.half} disabled={n < 2 || n % 2 !== 0} onChange={(e) => set('half', e.target.checked)} />
-              Also sell a half {f.packUnit || 'pack'}{n >= 2 && n % 2 === 0 ? ` (${n / 2} ${f.base}s)` : n >= 2 ? ' (needs an even number)' : ''}</label>
-            {single && n > 1 && (
-              <div className="pack-convert">
-                <span className="small">The stock ({f.stock || 0}) and the selling price below are for:</span>
-                <label className="check"><input type="radio" name="convert" checked={!f.convert} onChange={() => set('convert', false)} /> one {f.base} <span className="muted small">— keep as they are</span></label>
-                <label className="check"><input type="radio" name="convert" checked={f.convert} onChange={() => set('convert', true)} /> one whole {f.packUnit || 'pack'}
-                  <span className="muted small">— change to {f.base}s: {f.stock || 0} {f.packUnit || 'pack'}s → {Number(f.stock || 0) * n} {f.base}s</span></label>
+            <legend>Pack sizes</legend>
+            <div className="pack-line">
+              <span>1 {pk} =</span>
+              <input inputMode="numeric" value={f.packFactor} aria-label={`${f.base}s in one ${pk}`} placeholder="—"
+                onChange={(e) => { const v = e.target.value.replace(/[^0-9]/g, ''); setF((x) => (x ? { ...x, packFactor: v, half: x.half && Number(v) % 2 === 0, convert: Number(v) > 1 && x.convert } : x)); }} />
+              <span>{f.base}s</span>
+              {n < 2 ? <span className="muted small">Leave blank if it is only sold loose.</span>
+                : renaming ? <select value={pk} aria-label="Pack name" onChange={(e) => { set('packUnit', e.target.value); setRenaming(false); }}>{PACK_NAMES.map((u) => <option key={u} value={u}>{u}</option>)}</select>
+                : <button type="button" className="link-btn small" onClick={() => setRenaming(true)}>Call it box, strip…</button>}
+            </div>
+            {n > 1 && (
+              <div className="pack-extras">
+                <label className={`pack-chip${f.half ? ' on' : ''}${n % 2 ? ' off' : ''}`} title={n % 2 ? 'Needs an even number' : undefined}>
+                  <input type="checkbox" checked={f.half} disabled={n % 2 !== 0} onChange={(e) => set('half', e.target.checked)} /> Half {pk} too ({n % 2 ? 'needs an even number' : `${n / 2} ${f.base}s`})</label>
+                {cartonOpen || Number(f.carton) > 0
+                  ? <label className="pack-chip on">1 carton =
+                      <input inputMode="numeric" value={f.carton} aria-label={`${pk}s in one carton`} placeholder="6" autoFocus={cartonOpen && !f.carton}
+                        onChange={(e) => set('carton', e.target.value.replace(/[^0-9]/g, ''))} /> {pk}s
+                      <button type="button" className="row-x" aria-label="No carton" onClick={() => { set('carton', ''); setCartonOpen(false); }}>✕</button></label>
+                  : <button type="button" className="pack-chip" onClick={() => setCartonOpen(true)}>+ Carton</button>}
               </div>
             )}
-            {n > 1 && <p className="muted small">At the counter: {[`${f.base} (1)`, f.half && n % 2 === 0 ? `half ${f.packUnit || 'pack'} (${n / 2})` : '', `${f.packUnit || 'pack'} (${n})`, Number(f.carton) > 1 ? `carton (${n * Number(f.carton)})` : ''].filter(Boolean).join(' · ')}. Stock is counted in {f.base}s. New pack prices are filled in from the {f.base} price; change them here after saving.</p>}
+            {single && n > 1 && (
+              <div className="pack-convert">
+                <span className="small">The stock now ({f.stock || 0}) is counted in:</span>
+                <label className="check"><input type="radio" name="convert" checked={!f.convert} onChange={() => set('convert', false)} /> {f.base}s <span className="muted small">— keep it</span></label>
+                <label className="check"><input type="radio" name="convert" checked={f.convert} onChange={() => set('convert', true)} /> whole {pk}s
+                  <span className="muted small">— becomes {Number(f.stock || 0) * n} {f.base}s</span></label>
+              </div>
+            )}
+            {n > 1 && <p className="muted small">At the counter: {[f.base, f.half && n % 2 === 0 ? `half ${pk} (${n / 2})` : '', `${pk} (${n})`, Number(f.carton) > 1 ? `carton (${n * Number(f.carton)})` : ''].filter(Boolean).join(' · ')}</p>}
           </fieldset>
           <label className="field"><span>Purchase price of one {f.base} (Rs)</span><input inputMode="decimal" value={f.cost} onChange={(e) => set('cost', e.target.value)} /></label>
           {d!.units.map((u) => (

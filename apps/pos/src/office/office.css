@@ -927,9 +927,20 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .pill-gap { margin-left: 8px; }
 
 /* Edit product: pack sizes */
-.pack-sizes { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin: 0; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); min-width: 0; }
+.pack-sizes { grid-column: 1 / -1; display: grid; gap: var(--space-3); margin: 0; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); min-width: 0; }
 .pack-sizes legend { padding: 0 var(--space-2); font-weight: 600; }
-.pack-sizes > .check, .pack-sizes > p, .pack-sizes > .pack-convert { grid-column: 1 / -1; margin: 0; }
+.pack-sizes > p { margin: 0; }
+.pack-line { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.pack-line input { width: 80px; text-align: center; font-weight: 600; }
+.pack-line select { width: auto; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--color-brand); cursor: pointer; font: inherit; text-decoration: underline; }
+.pack-extras { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.pack-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); cursor: pointer; font: inherit; color: inherit; }
+.pack-chip.on { border-color: var(--color-brand); background: var(--color-brand-soft); }
+.pack-chip.off { opacity: .6; cursor: default; }
+.pack-chip input[type="number"], .pack-chip input[inputmode] { width: 56px; text-align: center; padding: 2px 4px; }
+.pack-chip .row-x { margin-left: 2px; }
+.pack-convert { display: grid; gap: 4px; padding: var(--space-2) var(--space-3); background: var(--color-surface-2); border-radius: var(--radius-sm); }
 .pack-pair { display: grid; grid-template-columns: 1fr 110px; gap: var(--space-2); }
 .pack-pair input, .pack-pair select { min-width: 0; }
 .pack-convert { display: grid; gap: 4px; padding: var(--space-2) var(--space-3); background: var(--color-surface-2); border-radius: var(--radius-sm); }
